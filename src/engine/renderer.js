@@ -8,7 +8,7 @@ import { PostFX } from './post.js';
 import { Ambient } from './ambient.js';
 import { WATER } from '../world/blocks.js';
 
-const THEMES = {
+export const THEMES = {
   day: {
     top: 0x2f7cf6, horizon: 0xbfe3ff, bottom: 0xf2f8ff, fog: 0xc9e7ff, cloudSky: 0xffffff,
     hemiSky: 0xdcefff, hemiGround: 0x8d7a5a, hemi: 0.4, env: 0.72, exposure: 0.96,

@@ -118,7 +118,7 @@ class GemMine extends Minigame {
     super(s, cfg);
     this.objective = { type: 'custom', text: 'Dig down to the Crystal Core' };
     this.actionLabel = 'Mine';
-    this.hint = 'Hold the mouse on a block to dig · R: back to the surface · Esc: menu';
+    this.hint = 'Hold on a block to dig · R: back to the surface · Esc: menu';
     this.cash = 0;
     this.pickLvl = 0;
     this.bag = 0;

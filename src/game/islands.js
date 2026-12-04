@@ -12,6 +12,8 @@ import { makeSkyDrop } from './games/skydrop.js';
 import { makeRingRush } from './games/rings.js';
 import { makeCloudClimb } from './games/climb.js';
 import { makeDashDerby } from './games/derby.js';
+import { makeCupcakeTycoon } from './games/tycoon.js';
+import { makeLazyLagoon } from './games/lagoon.js';
 
 function makeNoise(seed) {
   const h = (x, z) => {
@@ -314,6 +316,8 @@ export const FEATURED = [
   { id: 'ghost', name: 'Ghost Garden', kind: 'survival', mg: true, blurb: 'A new hedge maze every night. Grab 8 lanterns and escape before the ghosts catch you.', color: '#6366f1', tags: ['spooky'], make: makeGhostGarden },
   { id: 'canyon', name: 'Coin Canyon', kind: 'adventure', blurb: 'Grab every coin against the clock. Glide from the mesas.', color: '#eab308', rules: { coins: true, timer: 240, glider: true }, make: coinCanyon },
   { id: 'mine', name: 'Gem Mine', kind: 'adventure', mg: true, blurb: 'Dig for ores and gems, sell them, upgrade your pickaxe and reach the Crystal Core.', color: '#a855f7', tags: ['simulator'], make: makeGemMine },
+  { id: 'tycoon', name: 'Cupcake Tycoon', kind: 'tycoon', mg: true, blurb: 'Build a bakery: droppers, conveyors, sprinkle machines and a grand opening.', color: '#f472b6', tags: ['tycoon'], make: makeCupcakeTycoon },
+  { id: 'lagoon', name: 'Lazy Lagoon', kind: 'chill', mg: true, blurb: 'Cast, hook and reel in 12 kinds of fish on a quiet tropical island.', color: '#2dd4bf', tags: ['fishing'], make: makeLazyLagoon },
 ];
 
 export function featuredById(id) {

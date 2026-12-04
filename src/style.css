@@ -521,3 +521,6 @@ textarea.code:focus { border-color: var(--blue); }
 .gtag { background: #ede9fe; color: #5b21b6; }
 .gactions { display: flex; gap: 6px; margin-top: auto; padding-top: 6px; }
 @media (max-width: 700px) { .chip.games-btn .lbl { display: none; } }
+.gcover.pic .gicon { opacity: 0; transform: scale(0.6); }
+.gcover.pic { background-size: cover; }
+.gcover.pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, 0.22)); pointer-events: none; }

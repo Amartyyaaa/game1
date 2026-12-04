@@ -114,6 +114,7 @@ export class UI {
       if (bar.zone) {
         zone.style.left = `${bar.zone[0] * 100}%`;
         zone.style.width = `${(bar.zone[1] - bar.zone[0]) * 100}%`;
+        zone.style.background = bar.zoneColor || '';
       }
       mark.style.display = bar.mark != null ? 'block' : 'none';
       if (bar.mark != null) mark.style.left = `${bar.mark * 100}%`;
@@ -192,7 +193,7 @@ export class UI {
           this.playBtn,
           this.statusPill),
         h('div', { class: 'features' },
-          h('div', { class: 'feat' }, icon('globe'), h('b', null, 'Play'), h('span', null, 'Obstacle runs, lava escapes and coin hunts, solo or with friends')),
+          h('div', { class: 'feat' }, icon('games'), h('b', null, 'Play'), h('span', null, 'Party games, obbies, races, disasters, a tycoon, mining, fishing and more')),
           h('div', { class: 'feat' }, icon('blocks'), h('b', null, 'Build'), h('span', null, 'Smart blocks and rule cards turn your build into a game. No code')),
           h('div', { class: 'feat' }, icon('shirt'), h('b', null, 'Style'), h('span', null, 'Earn coins and dress up your avatar')))));
     return this.title;

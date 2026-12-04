@@ -7,6 +7,7 @@ import { RULES, objectiveFor, sanitizeRules } from '../game/rules.js';
 import { SLOTS, SKIN_TONES, CLOTH_COLORS, HAIR_COLORS } from '../game/cosmetics.js';
 import { FEATURED, KINDS } from '../game/islands.js';
 import { cleanName } from '../game/profile.js';
+import { thumbnail } from '../engine/thumbs.js';
 
 const PANTS_COLORS = ['#1f2937', '#475569', '#3b82f6', '#1e3a8a', '#7c4a2d', '#14b8a6', '#f1f5f9', '#ef4444', '#22c55e', '#8b5cf6'];
 
@@ -141,6 +142,9 @@ export function openHelp() {
       ['Zoom / first person', h('span', null, 'Mouse wheel, or ', h('kbd', null, 'V'))],
       ['Turn the camera', k('Q', 'E')],
       ['Back to your checkpoint', k('R')],
+      ['Game action (bop, dig, cast...)', h('span', null, h('kbd', null, 'F'), ' or click')],
+      ['Swim up / dive', h('span', null, 'Hold ', h('kbd', null, 'Space'), ' / ', h('kbd', null, 'Shift'), ' in water')],
+      ['All games', k('G')],
       ['Chat / emotes', h('span', null, h('kbd', null, 'T'), ' and ', h('kbd', null, '1'), ' to ', h('kbd', null, '4'))],
       ['Menu', k('Esc')],
     ]),
@@ -156,7 +160,7 @@ export function openHelp() {
       ['Play-test', k('Enter')],
     ]),
     h('h3', null, 'On a phone or tablet'),
-    h('p', null, 'Use the stick on the left to move and drag anywhere to look. Pinch to zoom. In build mode, tap to use the tool and use the arrow buttons to fly.'),
+    h('p', null, 'Use the stick on the left to move and drag anywhere to look. Pinch to zoom. Games with an action (Bop, Mine, Cast) show a yellow button for it. In build mode, tap to use the tool and use the arrow buttons to fly.'),
     h('h3', null, 'Smart blocks'),
     h('p', { class: 'lead' }, 'Blocks that already know what to do. Mix them to make a game without writing code.'),
     h('div', { class: 'blist' }, smart.map((id) => h('div', { class: 'bl' }, h('img', { src: blockIcon(id), alt: '' }), h('div', null, h('b', null, BLOCKS[id].name), h('br'), h('small', null, BLOCKS[id].desc || ''))))),
@@ -637,11 +641,15 @@ export function refreshGames() {
     if (rec?.wins) meta.push(h('span', { class: 'gwin' }, icon('trophy'), rec.best != null && !f.mg ? `Best ${fmtTime(rec.best)}` : `Won ${rec.wins}x`));
     else meta.push(h('span', { class: 'gnew' }, 'Not won yet'));
     for (const t of f.tags || []) meta.push(h('span', { class: 'gtag' }, t));
-    return h('div', { class: 'gcard', style: { '--c': f.color } },
-      h('button', { class: 'gcover', 'aria-label': `Play ${f.name}`, onclick: play(f) },
+    const cover = h('button', { class: 'gcover', 'aria-label': `Play ${f.name}`, onclick: play(f) },
         h('span', { class: 'gicon' }, icon(KIND_ICON[f.kind] || 'play')),
         h('span', { class: 'gkind', style: { '--k': kind?.color || '#3b82f6' } }, kind?.name || ''),
-        n ? h('span', { class: 'gplayers' }, icon('users'), `${n} playing`) : null),
+        n ? h('span', { class: 'gplayers' }, icon('users'), `${n} playing`) : null);
+    // a real picture of the island, drawn in the background the first time
+    const pic = (url) => { if (url) { cover.style.backgroundImage = `url("${url}")`; cover.classList.add('pic'); } };
+    pic(thumbnail(g.renderer, f, pic));
+    return h('div', { class: 'gcard', style: { '--c': f.color } },
+      cover,
       h('div', { class: 'gbody' },
         h('div', { class: 'gname' }, f.name),
         h('div', { class: 'gblurb' }, f.blurb),
