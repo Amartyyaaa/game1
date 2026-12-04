@@ -5,7 +5,7 @@ import { blockIcon } from './icons.js';
 import { B, BLOCKS, PALETTE_GROUPS } from '../world/blocks.js';
 import { RULES, objectiveFor, sanitizeRules } from '../game/rules.js';
 import { SLOTS, SKIN_TONES, CLOTH_COLORS, HAIR_COLORS } from '../game/cosmetics.js';
-import { FEATURED } from '../game/islands.js';
+import { FEATURED, KINDS } from '../game/islands.js';
 import { cleanName } from '../game/profile.js';
 
 const PANTS_COLORS = ['#1f2937', '#475569', '#3b82f6', '#1e3a8a', '#7c4a2d', '#14b8a6', '#f1f5f9', '#ef4444', '#22c55e', '#8b5cf6'];
@@ -41,6 +41,7 @@ export function openMenu() {
   const item = (label, ic, fn, cls = '') =>
     h('button', { class: 'menu-item ' + cls, onclick: () => { g.sound.play('click'); close(); fn(); } }, icon(ic), h('span', null, label));
   const items = [item('Resume', 'play', () => {}, 'primary')];
+  if (st === 'hub' || st === 'play') items.push(item(st === 'hub' ? 'Play a game' : 'Play another game', 'games', () => this.openGames()));
   if (st === 'hub') {
     items.push(
       item('Wardrobe', 'shirt', () => this.openWardrobe()),
@@ -102,7 +103,7 @@ export function openSettings() {
     const wrap = h('div', { class: 'seg' });
     const sync = () => { for (const b of wrap.children) b.classList.toggle('active', b.dataset.v === String(st[key])); };
     for (const [label, v] of options) {
-      wrap.append(h('button', { 'data-v': String(v), onclick: () => { st[key] = v; sync(); g.applySettings(); g.sound.play('click'); } }, label));
+      wrap.append(h('button', { 'data-v': String(v), onclick: () => { st[key] = v; if (key === 'quality') st.qualityLocked = true; sync(); g.applySettings(); g.sound.play('click'); } }, label));
     }
     sync();
     return wrap;
@@ -121,7 +122,7 @@ export function openSettings() {
     row('Look speed', range('sensitivity', 0.3, 2.5, 0.1, (v) => v.toFixed(1) + 'x')),
     row('Volume', range('volume', 0, 1, 0.05, (v) => Math.round(v * 100) + '%')),
     row('Music', toggle('music')),
-    row('Graphics', seg('quality', [['Pretty', 'high'], ['Fast', 'low']]), 'Fast turns off shadows'),
+    row('Graphics', seg('quality', [['Pretty', 'high'], ['Fast', 'low']]), 'Pretty adds glow, shadows and reflections. Fast runs better on older devices.'),
     g.isTouch ? null : row('Capture mouse', toggle('lockMouse'), 'Click the game to hide the cursor and look around without dragging. Esc gives it back.'));
   this.openModal('settings', { title: 'Settings', body, cls: 'narrow', onClose: () => g.saveProfileSoon() });
 }
@@ -281,7 +282,7 @@ export function refreshGallery() {
   clear(body);
   const go = (fn) => () => { g.sound.play('click'); this.closeModal('gallery'); fn(); };
   body.append(h('p', { class: 'lead' }, 'Play islands, or remix one: you get your own copy to change however you like.'));
-  body.append(h('h3', null, 'Featured'), h('div', { class: 'cards' }, FEATURED.map((f) => islandCard({
+  body.append(h('h3', null, 'Made by the Isleforge team'), h('div', { class: 'cards' }, FEATURED.filter((f) => !f.mg).map((f) => islandCard({
     name: f.name, sub: f.blurb, rules: f.rules, color: f.color,
     actions: [['Play', 'play', go(() => g.playFeatured(f.id)), 'green'], ['Remix', 'remix', go(() => g.remixFeatured(f.id))]],
   }))));
@@ -574,15 +575,17 @@ export function showResult(r) {
     if (r.best != null && !test) stat('Best', fmtTime(r.best), r.newBest ? 'hl' : '');
     if (r.reward) stat(r.first ? 'First clear' : 'Reward', h('span', { class: 'coins-val' }, icon('coin'), `+${r.reward}`), 'coins');
   }
+  if (!r.won && r.reward) stat('Reward', h('span', { class: 'coins-val' }, icon('coin'), `+${r.reward}`), 'coins');
+  for (const [label, value] of r.stats || []) stat(label, String(value));
   if (s.coinsThisRun) stat('Coins grabbed', String(s.coinsThisRun));
-  if (s.deaths) stat('Falls', String(s.deaths));
+  if (s.deaths && !s.mg) stat('Falls', String(s.deaths));
   const btn = (label, ic, fn, cls = '') => h('button', { class: 'btn ' + cls, onclick: () => { g.sound.play('click'); fn(); } }, icon(ic), label);
   const actions = [];
   if (test) {
     actions.push(btn('Keep building', 'hammer', () => g.stopTest(), 'green'), btn(r.won ? 'Play again' : 'Try again', 'undo', () => s.restartRun(), 'ghost'));
   } else {
     actions.push(btn(r.won ? 'Play again' : 'Try again', 'undo', () => s.restartRun(), r.won ? 'ghost' : 'green'));
-    if (r.won) actions.push(btn('Remix it', 'remix', () => g.remixCurrent(), 'purple'));
+    if (r.won && !s.mg) actions.push(btn('Remix it', 'remix', () => g.remixCurrent(), 'purple'));
     actions.push(btn('Back to hub', 'home', () => g.goHub(), r.won ? 'green' : 'ghost'));
   }
   let note = null;
@@ -591,6 +594,7 @@ export function showResult(r) {
   else if (r.won && !s.rewardable && !test) note = 'Coins are only paid out on islands built by other players.';
   const body = h('div', { class: 'result ' + (r.won ? 'won' : 'lost') },
     h('div', { class: 'result-title' }, r.title),
+    r.subtitle ? h('div', { class: 'result-sub' }, r.subtitle) : null,
     r.newBest ? h('div', { class: 'ribbon' }, 'New best time!') : null,
     stats,
     note ? h('p', { class: 'lead' }, note) : null,
@@ -600,4 +604,51 @@ export function showResult(r) {
 
 export function hideResult() {
   this.closeModal('result');
+}
+
+// ------------------------------------------------------------------ games
+const KIND_ICON = { obby: 'flag', party: 'party', survival: 'flame', adventure: 'globe', racing: 'zap', tycoon: 'cake', chill: 'fish' };
+
+export function openGames(tab) {
+  this.gamesTab = tab || this.gamesTab || 'all';
+  this.gamesBody = h('div', { class: 'games' });
+  this.openModal('games', { title: 'Games', body: this.gamesBody, cls: 'wide', onClose: () => (this.gamesBody = null) });
+  this.refreshGames();
+}
+
+export function refreshGames() {
+  const body = this.gamesBody;
+  if (!body) return;
+  const g = this.game;
+  clear(body);
+  const counts = g.platform?.lobbyCounts || {};
+  const tabs = [['all', 'All games'], ...KINDS.filter((k) => FEATURED.some((f) => f.kind === k.id)).map((k) => [k.id, k.name])];
+  body.append(h('div', { class: 'tabs' }, tabs.map(([id, name]) => h('button', {
+    class: 'tab' + (this.gamesTab === id ? ' active' : ''),
+    onclick: () => { this.gamesTab = id; g.sound.play('click'); this.refreshGames(); },
+  }, name))));
+  const list = FEATURED.filter((f) => this.gamesTab === 'all' || f.kind === this.gamesTab);
+  const play = (f) => () => { g.sound.play('click'); this.closeAll(); g.playFeatured(f.id); };
+  body.append(h('div', { class: 'gcards' }, list.map((f) => {
+    const kind = KINDS.find((k) => k.id === f.kind);
+    const rec = g.profile.cleared['featured:' + f.id];
+    const n = counts['w-f-' + f.id] || 0;
+    const meta = [];
+    if (rec?.wins) meta.push(h('span', { class: 'gwin' }, icon('trophy'), rec.best != null && !f.mg ? `Best ${fmtTime(rec.best)}` : `Won ${rec.wins}x`));
+    else meta.push(h('span', { class: 'gnew' }, 'Not won yet'));
+    for (const t of f.tags || []) meta.push(h('span', { class: 'gtag' }, t));
+    return h('div', { class: 'gcard', style: { '--c': f.color } },
+      h('button', { class: 'gcover', 'aria-label': `Play ${f.name}`, onclick: play(f) },
+        h('span', { class: 'gicon' }, icon(KIND_ICON[f.kind] || 'play')),
+        h('span', { class: 'gkind', style: { '--k': kind?.color || '#3b82f6' } }, kind?.name || ''),
+        n ? h('span', { class: 'gplayers' }, icon('users'), `${n} playing`) : null),
+      h('div', { class: 'gbody' },
+        h('div', { class: 'gname' }, f.name),
+        h('div', { class: 'gblurb' }, f.blurb),
+        h('div', { class: 'gmeta' }, meta),
+        h('div', { class: 'gactions' },
+          h('button', { class: 'btn small green', onclick: play(f) }, icon('play'), 'Play'),
+          f.mg ? null : h('button', { class: 'btn small ghost', onclick: () => { this.closeAll(); g.remixFeatured(f.id); } }, icon('remix'), 'Remix'))));
+  })));
+  body.append(h('p', { class: 'hint' }, 'Every game also has a portal in the hub. Party games are on the east side, obbies to the north, adventures to the south.'));
 }

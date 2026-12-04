@@ -1,12 +1,16 @@
 // Turns the voxel grid into meshes, one per 16x16x16 chunk and per material
 // group. Hidden faces are skipped and every corner gets baked ambient
 // occlusion, which is what gives the blocks their soft, chunky depth.
+// Plants are drawn as two crossed quads, and water surfaces sit a little
+// below the top of their block.
 import * as THREE from 'three';
-import { BLOCKS, OPAQUE } from './blocks.js';
+import { BLOCKS, OPAQUE, WATER } from './blocks.js';
 import { CHUNK } from './world.js';
 import { blockMaterials } from './blockMaterial.js';
 
 const AO_CURVE = [0.52, 0.7, 0.85, 1.0];
+const WATER_TOP = 0.875;
+const GROUPS = ['solid', 'cutout', 'glass', 'water', 'plant'];
 
 // For each face: normal n and tangents u, v with u x v = n (so quads wind
 // counter-clockwise seen from outside), plus the corner offset o.
@@ -19,6 +23,8 @@ const FACES = [
   { n: [0, 0, -1], u: [0, 1, 0], v: [1, 0, 0], o: [0, 0, 0] },
 ];
 const CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]];
+const UP = [0, 1, 0];
+const FLAT_AO = [3, 3, 3, 3];
 
 // Linear-space colours per block id.
 const COLORS = new Float32Array(256 * 3);
@@ -126,7 +132,8 @@ export class WorldMesh {
         m.geometry.dispose();
       }
     }
-    const groups = { solid: new GeoBuilder(), cutout: new GeoBuilder(), glass: new GeoBuilder() };
+    const groups = {};
+    for (const name of GROUPS) groups[name] = new GeoBuilder();
     const x0 = cx * CHUNK, y0 = cy * CHUNK, z0 = cz * CHUNK;
     const x1 = Math.min(x0 + CHUNK, w.sx), y1 = Math.min(y0 + CHUNK, w.sy), z1 = Math.min(z0 + CHUNK, w.sz);
     const verts = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
@@ -140,13 +147,21 @@ export class WorldMesh {
           if (!id) continue;
           const def = BLOCKS[id];
           if (!def || def.group === 'none') continue;
+          if (def.shape === 'plant') {
+            this.plant(groups.plant, x, y, z, id, def);
+            continue;
+          }
           const gb = groups[def.group];
+          const isWater = def.water;
+          // a water block with no water above shows a slightly lowered surface
+          const lowTop = isWater && !WATER[w.get(x, y + 1, z)];
           for (let f = 0; f < 6; f++) {
             const F = FACES[f];
             const n = F.n;
             const nb = w.get(x + n[0], y + n[1], z + n[2]);
             if (OPAQUE[nb]) continue;
             if (!def.opaque && nb === id) continue;
+            if (isWater && WATER[nb]) continue;
             const u = F.u, v = F.v;
             const fx = x + n[0], fy = y + n[1], fz = z + n[2];
             for (let c = 0; c < 4; c++) {
@@ -155,20 +170,24 @@ export class WorldMesh {
               vt[0] = x + F.o[0] + a * u[0] + b * v[0];
               vt[1] = y + F.o[1] + a * u[1] + b * v[1];
               vt[2] = z + F.o[2] + a * u[2] + b * v[2];
+              if (isWater) {
+                if (lowTop && vt[1] > y + 0.5) vt[1] = y + WATER_TOP;
+                continue;
+              }
               const su = a ? 1 : -1, sv = b ? 1 : -1;
               const s1 = occ(fx + su * u[0], fy + su * u[1], fz + su * u[2]);
               const s2 = occ(fx + sv * v[0], fy + sv * v[1], fz + sv * v[2]);
               const cr = occ(fx + su * u[0] + sv * v[0], fy + su * u[1] + sv * v[1], fz + su * u[2] + sv * v[2]);
               ao[c] = s1 && s2 ? 0 : 3 - (s1 + s2 + cr);
             }
-            gb.quad(verts, n, id, def.pat, ao);
+            gb.quad(verts, n, id, def.pat, isWater ? FLAT_AO : ao);
           }
         }
       }
     }
 
     const meshes = [];
-    for (const name of ['solid', 'cutout', 'glass']) {
+    for (const name of GROUPS) {
       const geo = groups[name].toGeometry();
       if (!geo) continue;
       const mesh = new THREE.Mesh(geo, blockMaterials[name]);
@@ -176,10 +195,22 @@ export class WorldMesh {
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
       if (name === 'glass') mesh.renderOrder = 2;
+      if (name === 'water') mesh.renderOrder = 3;
       this.root.add(mesh);
       meshes.push(mesh);
     }
     this.chunks.set(k, meshes);
+  }
+
+  /** Two crossed quads, lit like the ground they grow on. */
+  plant(gb, x, y, z, id, def) {
+    const h = def.plantH;
+    const a = 0.15, b = 0.85;
+    const quads = [
+      [[x + a, y, z + a], [x + b, y, z + b], [x + b, y + h, z + b], [x + a, y + h, z + a]],
+      [[x + a, y, z + b], [x + b, y, z + a], [x + b, y + h, z + a], [x + a, y + h, z + b]],
+    ];
+    for (const q of quads) gb.quad(q, UP, id, def.pat, FLAT_AO);
   }
 
   dispose() {

@@ -11,8 +11,11 @@ export const PAT = {
   PLAIN: 0, GRASS: 1, SPECKLE: 2, STONE: 3, PLANKS: 4, LOG: 5, LEAVES: 6, BRICK: 7,
   GLASS: 8, BOUNCE: 9, BOOST: 10, ICE: 11, LAVA: 12, CRUMBLE: 13, BLINK_A: 14, BLINK_B: 15,
   CONV_N: 16, CONV_E: 17, CONV_S: 18, CONV_W: 19, VINE: 20, CHECKPOINT: 21, FINISH: 22,
-  SPAWN: 23, LAMP: 24, COIN: 25,
+  SPAWN: 23, LAMP: 24, COIN: 25, WATER: 26, GRASS_TUFT: 27, FLOWER_RED: 28, FLOWER_YELLOW: 29,
+  FLOWER_BLUE: 30, MUSHROOM: 31, ORE: 32, CRYSTAL: 33, CLOUD: 34, GEM: 35,
 };
+// patterns drawn on crossed quads instead of cube faces
+export const PLANT_PATS = [27, 28, 29, 30, 31];
 
 export const B = {
   AIR: 0,
@@ -22,6 +25,9 @@ export const B = {
   BOUNCE: 30, BOOST: 31, ICE: 32, LAVA: 33, CRUMBLE: 34, BLINK_A: 35, BLINK_B: 36,
   CONV_N: 37, CONV_E: 38, CONV_S: 39, CONV_W: 40, VINE: 41,
   CHECKPOINT: 42, FINISH: 43, SPAWN: 44, COIN: 45, LAMP: 46,
+  WATER: 47, TALL_GRASS: 48, FLOWER_RED: 49, FLOWER_YELLOW: 50, FLOWER_BLUE: 51, MUSHROOM: 52,
+  COAL_ORE: 53, COPPER_ORE: 54, IRON_ORE: 55, GOLD_ORE: 56, RUBY_ORE: 57, SAPPHIRE_ORE: 58, DIAMOND_ORE: 59,
+  CRYSTAL: 60, CLOUD: 61,
 };
 
 const base = {
@@ -34,7 +40,10 @@ const base = {
   boost: false,     // speed boost
   conveyor: null,   // [dx, dz] push direction
   climb: false,     // vines
+  water: false,     // swim in it; it breaks your fall
   emissive: false,  // glows in the dark
+  shape: 'cube',    // cube | plant (two crossed quads)
+  plantH: 0.9,      // height of a plant
   cat: 'build',
 };
 
@@ -50,6 +59,22 @@ const DEFS = [
   { id: B.PLANKS, key: 'planks', name: 'Planks', color: 0xc8955a, pat: PAT.PLANKS, cat: 'nature' },
   { id: B.BRICK, key: 'brick', name: 'Brick', color: 0xc4553f, pat: PAT.BRICK, cat: 'nature' },
   { id: B.GLASS, key: 'glass', name: 'Glass', color: 0xd6f3ff, pat: PAT.GLASS, cat: 'nature', opaque: false, group: 'glass' },
+  { id: B.CLOUD, key: 'cloud', name: 'Cloud', color: 0xf8fbff, pat: PAT.CLOUD, cat: 'nature' },
+  { id: B.COAL_ORE, key: 'coal_ore', name: 'Coal Ore', color: 0x23252b, pat: PAT.ORE, cat: 'nature' },
+  { id: B.COPPER_ORE, key: 'copper_ore', name: 'Copper Ore', color: 0xe07b39, pat: PAT.ORE, cat: 'nature' },
+  { id: B.IRON_ORE, key: 'iron_ore', name: 'Iron Ore', color: 0xd9c2a7, pat: PAT.ORE, cat: 'nature' },
+  { id: B.GOLD_ORE, key: 'gold_ore', name: 'Gold Ore', color: 0xffcf3a, pat: PAT.ORE, cat: 'nature' },
+  { id: B.RUBY_ORE, key: 'ruby_ore', name: 'Ruby Ore', color: 0xff2d55, pat: PAT.GEM, cat: 'nature', emissive: true },
+  { id: B.SAPPHIRE_ORE, key: 'sapphire_ore', name: 'Sapphire Ore', color: 0x2f6bff, pat: PAT.GEM, cat: 'nature', emissive: true },
+  { id: B.DIAMOND_ORE, key: 'diamond_ore', name: 'Diamond Ore', color: 0x7ff5ff, pat: PAT.GEM, cat: 'nature', emissive: true },
+  { id: B.CRYSTAL, key: 'crystal', name: 'Crystal', color: 0xc084fc, pat: PAT.CRYSTAL, cat: 'nature', emissive: true },
+
+  // --- Decorations: plants that sway in the wind (you walk through them) ---
+  { id: B.TALL_GRASS, key: 'tall_grass', name: 'Tall Grass', color: 0x5fb83f, pat: PAT.GRASS_TUFT, cat: 'deco', solid: false, opaque: false, group: 'plant', shape: 'plant', plantH: 0.85 },
+  { id: B.FLOWER_RED, key: 'flower_red', name: 'Red Flower', color: 0xf43f5e, pat: PAT.FLOWER_RED, cat: 'deco', solid: false, opaque: false, group: 'plant', shape: 'plant', plantH: 0.8 },
+  { id: B.FLOWER_YELLOW, key: 'flower_yellow', name: 'Yellow Flower', color: 0xfacc15, pat: PAT.FLOWER_YELLOW, cat: 'deco', solid: false, opaque: false, group: 'plant', shape: 'plant', plantH: 0.8 },
+  { id: B.FLOWER_BLUE, key: 'flower_blue', name: 'Blue Flower', color: 0x60a5fa, pat: PAT.FLOWER_BLUE, cat: 'deco', solid: false, opaque: false, group: 'plant', shape: 'plant', plantH: 0.8 },
+  { id: B.MUSHROOM, key: 'mushroom', name: 'Mushroom', color: 0xef4444, pat: PAT.MUSHROOM, cat: 'deco', solid: false, opaque: false, group: 'plant', shape: 'plant', plantH: 0.62 },
 
   // --- Toy colours ---
   { id: B.RED, key: 'red', name: 'Red', color: 0xef4444, pat: PAT.PLAIN, cat: 'color' },
@@ -78,6 +103,7 @@ const DEFS = [
   { id: B.CONV_W, key: 'conveyor_w', name: 'Conveyor', color: 0x3a4150, pat: PAT.CONV_W, cat: 'hidden', conveyor: [-1, 0] },
   { id: B.VINE, key: 'vine', name: 'Vines', color: 0x4caf50, pat: PAT.VINE, cat: 'smart', solid: false, opaque: false, group: 'cutout', climb: true, desc: 'Climb it: hold Jump or Forward.' },
   { id: B.LAMP, key: 'lamp', name: 'Lamp', color: 0xffd98a, pat: PAT.LAMP, cat: 'smart', emissive: true, desc: 'Glows. Great for Night islands.' },
+  { id: B.WATER, key: 'water', name: 'Water', color: 0x1f8fd6, pat: PAT.WATER, cat: 'smart', solid: false, opaque: false, group: 'water', water: true, desc: 'Swim in it: hold Jump to swim up. Breaks any fall.' },
 
   // --- Game pieces ---
   { id: B.SPAWN, key: 'spawn', name: 'Spawn', color: 0xe8f4ff, pat: PAT.SPAWN, cat: 'game', desc: 'Where players start. One per island.' },
@@ -92,10 +118,12 @@ for (const d of DEFS) BLOCKS[d.id] = { ...base, ...d };
 // Fast lookup tables used by the mesher and physics.
 export const SOLID = new Uint8Array(256);
 export const OPAQUE = new Uint8Array(256);
+export const WATER = new Uint8Array(256);
 for (const d of DEFS) {
   const b = BLOCKS[d.id];
   SOLID[b.id] = b.solid ? 1 : 0;
   OPAQUE[b.id] = b.opaque ? 1 : 0;
+  WATER[b.id] = b.water ? 1 : 0;
 }
 
 const BY_KEY = new Map(DEFS.map((d) => [d.key, d.id]));
@@ -106,6 +134,7 @@ export const PALETTE_GROUPS = [
   { name: 'Smart blocks', cat: 'smart' },
   { name: 'Game pieces', cat: 'game' },
   { name: 'Nature', cat: 'nature' },
+  { name: 'Decorations', cat: 'deco' },
   { name: 'Toy colours', cat: 'color' },
 ].map((g) => ({ ...g, blocks: DEFS.filter((d) => d.cat === g.cat).map((d) => d.id) }));
 

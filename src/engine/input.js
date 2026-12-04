@@ -19,7 +19,8 @@ export class Input {
     this.clicks = [];
     this.locked = false;
     this.enabled = true;
-    this.touch = { x: 0, z: 0, jump: false, down: false, active: false };
+    this.touch = { x: 0, z: 0, jump: false, down: false, active: false, action: false };
+    this._lockedDown = false;
     this.pinch = 0;
     this._press = null;
     this.onTyping = null;
@@ -70,7 +71,8 @@ export class Input {
   clear() {
     this.down.clear();
     this.touch.x = this.touch.z = 0;
-    this.touch.jump = this.touch.down = false;
+    this.touch.jump = this.touch.down = this.touch.action = false;
+    this._lockedDown = false;
   }
 
   isDown(code) {
@@ -114,11 +116,29 @@ export class Input {
     return this.enabled && (this.down.has('ShiftLeft') || this.down.has('ShiftRight') || this.down.has('KeyC') || this.touch.down);
   }
 
+  /** The minigame action (bop, mine, cast): F or the touch button. Clicks come through consumeClicks. */
+  actionPressed() {
+    return this.enabled && (this.pressed.has('KeyF') || this._touchActionPressed);
+  }
+
+  /** Held down: F, the touch button, or the left mouse button (without dragging). */
+  actionHeld() {
+    if (!this.enabled) return false;
+    const mouse = (this._press && !this._press.dragged && this._press.button === 0) || this._lockedDown;
+    return this.down.has('KeyF') || this.touch.action || !!mouse;
+  }
+
+  setTouchAction(down) {
+    if (down && !this.touch.action) this._touchActionPressed = true;
+    this.touch.action = down;
+  }
+
   mousedown(e) {
     this.mouse.inside = true;
     this.updateMouse(e);
     if (this.locked) {
-      this.clicks.push({ button: e.button, x: this.mouse.x, y: this.mouse.y, center: true, shift: e.shiftKey, alt: e.altKey });
+      this.clicks.push({ button: e.button, x: window.innerWidth / 2, y: window.innerHeight / 2, center: true, shift: e.shiftKey, alt: e.altKey });
+      if (e.button === 0) this._lockedDown = true;
       return;
     }
     this._press = { button: e.button, x: e.clientX, y: e.clientY, dragged: false, shift: e.shiftKey, alt: e.altKey };
@@ -141,6 +161,7 @@ export class Input {
   }
 
   mouseup(e) {
+    if (e.button === 0) this._lockedDown = false;
     const p = this._press;
     this._press = null;
     if (!p || p.button !== e.button) return;
@@ -250,5 +271,6 @@ export class Input {
     this.pressed.clear();
     this.released.clear();
     this._touchJumpPressed = false;
+    this._touchActionPressed = false;
   }
 }

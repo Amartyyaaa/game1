@@ -151,6 +151,29 @@ export class Builder {
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
 
+  /**
+   * Scatter tall grass, flowers and the odd mushroom on grass tops inside a
+   * rectangle. Plants are decoration: you walk straight through them.
+   */
+  sprinkle(x0, z0, x1, z1, density = 0.22, mix = null) {
+    // [block id, weight]: tall grass, red / yellow / blue flowers, mushroom
+    const kinds = mix || [[48, 0.66], [49, 0.1], [50, 0.11], [51, 0.09], [52, 0.04]];
+    const total = kinds.reduce((a, k) => a + k[1], 0);
+    for (let z = Math.max(0, z0); z <= Math.min(this.w.sz - 1, z1); z++)
+      for (let x = Math.max(0, x0); x <= Math.min(this.w.sx - 1, x1); x++) {
+        if (this.rand() > density) continue;
+        let y = this.w.sy - 2;
+        while (y > 0 && !this.w.get(x, y, z)) y--;
+        if (this.w.get(x, y, z) !== 1 || this.w.get(x, y + 1, z)) continue;
+        let r = this.rand() * total;
+        let id = kinds[0][0];
+        for (const [k, wgt] of kinds) {
+          if ((r -= wgt) <= 0) { id = k; break; }
+        }
+        this.w.set(x, y + 1, z, id);
+      }
+  }
+
   tree(x, y, z, height = 4) {
     for (let i = 0; i < height; i++) this.w.set(x, y + i, z, 6);
     const top = y + height;

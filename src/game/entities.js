@@ -6,10 +6,10 @@ import { makeTextSprite, disposeSprite } from '../engine/sprites.js';
 
 const COIN_GEO = new THREE.CylinderGeometry(0.34, 0.34, 0.09, 22);
 COIN_GEO.rotateX(Math.PI / 2);
-const COIN_MAT = new THREE.MeshPhongMaterial({ color: 0xffc83d, emissive: 0x6b4200, shininess: 90, specular: 0xffffff });
+const COIN_MAT = new THREE.MeshStandardMaterial({ color: 0xffc83d, emissive: 0x7a4a00, metalness: 0.85, roughness: 0.22 });
 const POLE_GEO = new THREE.CylinderGeometry(0.045, 0.045, 1.7, 8);
 const FLAG_GEO = new THREE.BoxGeometry(0.55, 0.34, 0.04);
-const POLE_MAT = new THREE.MeshPhongMaterial({ color: 0xe5e7eb });
+const POLE_MAT = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.4, metalness: 0.3 });
 
 const ENTITY_IDS = new Set([B.COIN, B.CHECKPOINT, B.FINISH]);
 export const cellKey = (x, y, z) => `${x},${y},${z}`;
@@ -98,7 +98,7 @@ export class WorldEntities {
       g.position.set(x + 0.82, y + 1, z + 0.82);
       const pole = new THREE.Mesh(POLE_GEO, POLE_MAT);
       pole.position.y = 0.85;
-      const mat = new THREE.MeshPhongMaterial({ color: 0xf8fafc, emissive: 0x111111 });
+      const mat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x111111, roughness: 0.6, side: THREE.DoubleSide });
       const flag = new THREE.Mesh(FLAG_GEO, mat);
       flag.position.set(-0.3, 1.5, 0);
       pole.castShadow = flag.castShadow = true;
@@ -219,10 +219,12 @@ function portalMaterial(color) {
         float a = atan(p.y, p.x);
         float s = sin(a * 3.0 + r * 22.0 - uTime * 4.0);
         float s2 = sin(a * 5.0 - r * 14.0 + uTime * 2.5);
-        vec3 col = mix(uColor, vec3(1.0), 0.25 + 0.25 * s + 0.15 * s2);
-        col *= 1.35 - r * 0.9;
+        vec3 col = mix(uColor, vec3(1.0), clamp(0.06 + 0.2 * s + 0.12 * s2, 0.0, 1.0));
+        col *= 1.25 - r * 0.7;
         float edge = smoothstep(0.0, 0.08, min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y)));
         gl_FragColor = vec4(col, 0.88 * edge + 0.1);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
   });
 }

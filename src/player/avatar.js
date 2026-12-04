@@ -1,20 +1,26 @@
 // The blocky player character: built from boxes, animated procedurally,
 // dressed with cosmetics (face, hair, hat, back item, colours).
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { makeTextSprite, disposeSprite } from '../engine/sprites.js';
 import { DEFAULT_LOOK, sanitizeLook } from '../game/cosmetics.js';
 
+// smooth, toy-like body parts with softly rounded edges
 const G = {
-  pants: new THREE.BoxGeometry(0.26, 0.46, 0.28),
-  shoe: new THREE.BoxGeometry(0.28, 0.14, 0.32),
-  torso: new THREE.BoxGeometry(0.62, 0.6, 0.36),
-  sleeve: new THREE.BoxGeometry(0.2, 0.44, 0.24),
-  hand: new THREE.BoxGeometry(0.2, 0.14, 0.24),
-  head: new THREE.BoxGeometry(0.62, 0.58, 0.58),
+  pants: new RoundedBoxGeometry(0.26, 0.46, 0.28, 2, 0.05),
+  shoe: new RoundedBoxGeometry(0.28, 0.14, 0.32, 2, 0.05),
+  torso: new RoundedBoxGeometry(0.62, 0.6, 0.36, 3, 0.08),
+  sleeve: new RoundedBoxGeometry(0.2, 0.44, 0.24, 2, 0.06),
+  hand: new RoundedBoxGeometry(0.2, 0.14, 0.24, 2, 0.05),
+  head: new RoundedBoxGeometry(0.62, 0.58, 0.58, 3, 0.09),
 };
-const SHOE_MAT = new THREE.MeshPhongMaterial({ color: 0x2b2f3a, shininess: 20, specular: 0x222222 });
+const SHOE_MAT = new THREE.MeshStandardMaterial({ color: 0x2b2f3a, roughness: 0.6 });
 
-const phong = (color, extra = {}) => new THREE.MeshPhongMaterial({ color, shininess: 22, specular: 0x262626, ...extra });
+/** Plastic-like material; `shininess` > 50 makes it glossy, `metal` makes it metallic. */
+const phong = (color, extra = {}) => {
+  const { shininess = 22, specular, metal = 0, ...rest } = extra;
+  return new THREE.MeshStandardMaterial({ color, roughness: shininess > 50 ? 0.25 : 0.55, metalness: metal, ...rest });
+};
 const lerp = (a, b, k) => a + (b - a) * k;
 
 // ---------------------------------------------------------------- faces
@@ -126,6 +132,8 @@ export class Avatar {
     this.squashV = 0;
     this.extras = [];
     this.spinners = [];
+    this.swingT = 0;
+    this.swingDur = 0.32;
 
     this.skinMat = phong(0xffffff);
     this.shirtMat = phong(0xffffff);
@@ -308,7 +316,7 @@ export class Avatar {
         break;
       }
       case 'crown': {
-        const m = phong(0xfbbf24, { emissive: 0x3d2a00, shininess: 80, specular: 0xffffff });
+        const m = phong(0xfbbf24, { emissive: 0x3d2a00, shininess: 80, metal: 0.8 });
         this.add(hat, new THREE.CylinderGeometry(0.3, 0.3, 0.14, 16, 1, true), m, 0, 0.07, 0);
         for (let i = 0; i < 5; i++) {
           const a = (i / 5) * Math.PI * 2;
@@ -342,7 +350,7 @@ export class Avatar {
         break;
       }
       case 'jetpack': {
-        const m = phong(0x94a3b8, { shininess: 60 });
+        const m = phong(0x94a3b8, { shininess: 60, metal: 0.6 });
         const tip = phong(0xef4444);
         for (const x of [-0.13, 0.13]) {
           this.add(back, new THREE.CylinderGeometry(0.1, 0.1, 0.48, 12), m, x, 0.9, -0.31);
@@ -394,6 +402,11 @@ export class Avatar {
     this.squashV -= Math.min(4, fallSpeed * 0.18);
   }
 
+  /** Swing the right arm (bop, mine, cast). */
+  swing(dur = 0.32) {
+    this.swingT = this.swingDur = dur;
+  }
+
   /**
    * st: { speed, grounded, vy, gliding, climbing, flying, emote }
    */
@@ -406,7 +419,15 @@ export class Avatar {
 
     if (st.grounded && st.speed > 0.3) this.phase += dt * (3.5 + st.speed * 1.4);
 
-    if (st.flying) {
+    if (this.swingT > 0) this.swingT = Math.max(0, this.swingT - dt);
+    if (st.swimming) {
+      const c = Math.sin(t * 6);
+      armLx = -1.6 + c * 1.2; armRx = -1.6 - c * 1.2;
+      armLz = 0.5; armRz = -0.5;
+      legL = 0.3 + c * 0.5; legR = 0.3 - c * 0.5;
+      lean = 0.35 + sp * 0.5;
+      bob = Math.sin(t * 3) * 0.05;
+    } else if (st.flying) {
       legL = legR = 0.2;
       armLx = armRx = 0.45;
       armLz = 0.25; armRz = -0.25;
@@ -456,6 +477,12 @@ export class Avatar {
       }
     }
     if (st.emote !== 'dance') this.body.rotation.y *= 1 - k;
+    // an action swing (bop, pickaxe, fishing cast) overrides the right arm
+    if (this.swingT > 0) {
+      const f = this.swingT / this.swingDur;
+      armRx = f > 0.55 ? -2.6 : -2.6 + (0.55 - f) / 0.55 * 3.4;
+      armRz = -0.15;
+    }
 
     this.legL.rotation.x = lerp(this.legL.rotation.x, legL, k);
     this.legR.rotation.x = lerp(this.legR.rotation.x, legR, k);

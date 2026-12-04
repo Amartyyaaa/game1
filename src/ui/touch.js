@@ -15,12 +15,15 @@ export class TouchControls {
     this.stick = h('div', { class: 'stick' }, this.knob);
     this.jump = h('button', { class: 'tbtn jump', 'aria-label': 'Jump', html: ARROW_UP });
     this.down = h('button', { class: 'tbtn down', 'aria-label': 'Fly down', html: ARROW_DOWN });
-    this.el = h('div', { class: 'touch' }, this.stick, this.jump, this.down);
+    this.act = h('button', { class: 'tbtn act', 'aria-label': 'Action' });
+    this.el = h('div', { class: 'touch' }, this.stick, this.jump, this.down, this.act);
     root.append(this.el);
     this.stickId = null;
     this.bindStick();
     this.bindHold(this.jump, (on) => game.input.setTouchJump(on));
     this.bindHold(this.down, (on) => { game.input.touch.down = on; });
+    this.bindHold(this.act, (on) => game.input.setTouchAction(on));
+    this.setAction(null);
     this.setEnabled(game.isTouch);
     // a touch screen that reported a fine pointer: switch on the first touch
     window.addEventListener('touchstart', () => {
@@ -41,12 +44,20 @@ export class TouchControls {
     this.reset();
   }
 
+  /** The minigame's action button ('Bop', 'Mine', ...), or null to hide it. */
+  setAction(label) {
+    this.actionLabel = label;
+    this.act.textContent = label || '';
+    this.act.style.display = label ? '' : 'none';
+  }
+
   reset() {
     const t = this.game.input.touch;
     t.x = t.z = 0;
     t.active = false;
     t.down = false;
     this.game.input.setTouchJump(false);
+    this.game.input.setTouchAction(false);
     this.stickId = null;
     this.knob.style.transform = '';
   }

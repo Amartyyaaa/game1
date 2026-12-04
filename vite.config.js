@@ -7,6 +7,7 @@ import { defineConfig } from 'vite';
 //                                               CDNs the artifact page is allowed to use.
 const THREE_VERSION = '0.187.0';
 const THREE_CDN = `https://cdn.jsdelivr.net/npm/three@${THREE_VERSION}/build/three.module.js`;
+const THREE_ADDONS_CDN = `https://cdn.jsdelivr.net/npm/three@${THREE_VERSION}/examples/jsm/`;
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap';
 
 const LOCAL_FONTS = [500, 600, 700].map((w) => `import '@fontsource/fredoka/latin-${w}.css';`).join('\n');
@@ -21,7 +22,7 @@ export default defineConfig(({ mode }) => {
       target: 'es2020',
       chunkSizeWarningLimit: 1500,
       outDir: artifact ? 'dist-artifact' : 'dist',
-      rollupOptions: artifact ? { external: ['three'] } : {},
+      rollupOptions: artifact ? { external: (id) => id === 'three' || id.startsWith('three/addons/') } : {},
       // the artifact ships only the game's own code (every browser that runs it has modulepreload)
       modulePreload: artifact ? { polyfill: false } : true,
     },
@@ -40,7 +41,7 @@ export default defineConfig(({ mode }) => {
           const head = [
             `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>`,
             `<link rel="stylesheet" href="${FONT_CSS}">`,
-            `<script type="importmap">{ "imports": { "three": "${THREE_CDN}" } }</script>`,
+            `<script type="importmap">{ "imports": { "three": "${THREE_CDN}", "three/addons/": "${THREE_ADDONS_CDN}" } }</script>`,
           ].join('\n    ');
           return html.replace('</title>', `</title>\n    ${head}`);
         },

@@ -13,7 +13,8 @@ import { PlayerController } from '../player/controller.js';
 import { Avatar } from '../player/avatar.js';
 import { PlaySession } from './session.js';
 import { BuildSession } from './editor.js';
-import { featuredById, hubWorld, newIslandWorld } from './islands.js';
+import { featuredById, newIslandWorld } from './islands.js';
+import { hubWorld } from './hub.js';
 import { packWorld, unpackWorld, encodeIsland, decodeIsland, hashString } from './codec.js';
 import { sanitizeRules } from './rules.js';
 import { sanitizeProfile } from './profile.js';
@@ -142,6 +143,7 @@ export class Game {
     requestAnimationFrame(this.frame);
     let dt = (now - this.last) / 1000;
     this.last = now;
+    this.watchSpeed(dt);
     if (!(dt > 0)) dt = 0;
     dt = Math.min(dt, 0.05);
     try {
@@ -156,6 +158,28 @@ export class Game {
     }
     this.input.endFrame();
   };
+
+  /**
+   * If Pretty graphics run slowly on this device, switch to Fast once (unless
+   * the player picked Pretty themselves in Settings).
+   */
+  watchSpeed(rawDt) {
+    const st = this.profile?.settings;
+    if (!st || st.quality === 'low' || st.qualityLocked || this.state === 'title' || this.state === 'boot' || this.busy) return;
+    if (!(rawDt > 0) || rawDt > 0.5) return;
+    const p = this._perf || (this._perf = { time: 0, frames: 0, slow: 0 });
+    p.time += rawDt;
+    p.frames++;
+    if (p.time < 4) return;
+    const fps = p.frames / p.time;
+    p.time = p.frames = 0;
+    p.slow = fps < 24 ? p.slow + 1 : 0;
+    if (p.slow >= 2) {
+      st.quality = 'low';
+      this.applySettings();
+      this.ui.toast('Switched to Fast graphics so the game runs smoothly. You can change it in Settings.');
+    }
+  }
 
   tick(dt) {
     const ui = this.ui;
@@ -195,8 +219,8 @@ export class Game {
 
     this.remotes.update(dt);
     this.particles.update(dt);
-    this.renderer.update(dt, p.body.pos);
-    this.renderer.render();
+    this.renderer.update(dt, p.body.pos, this.session?.world || this.build?.world);
+    this.renderer.render(dt);
     ui.updateHud();
     this.updatePresence(dt);
   }
@@ -224,11 +248,11 @@ export class Game {
 
   updateTitleCamera(dt) {
     this.titleT += dt;
-    const a = this.titleT * 0.045 + 2.6;
+    const a = this.titleT * 0.04 + 2.6;
     const w = this.hub.world;
     const cx = w.sx / 2, cz = w.sz / 2;
     const cam = this.renderer.camera;
-    cam.position.set(cx + Math.sin(a) * 50, 34, cz + Math.cos(a) * 50);
+    cam.position.set(cx + Math.sin(a) * 66, 40, cz + Math.cos(a) * 66);
     cam.lookAt(cx, 14, cz);
   }
 
@@ -262,6 +286,7 @@ export class Game {
     }
     if (P('KeyV')) this.cam.wantDist = this.cam.wantDist < 1 ? 9 : 0;
     if (P('KeyH')) ui.openHelp();
+    if (P('KeyG') && (st === 'hub' || st === 'play')) ui.openGames();
     if (st === 'hub' || st === 'play') {
       for (let i = 0; i < EMOTES.length; i++) if (P('Digit' + (i + 1))) this.toggleEmote(EMOTES[i]);
     }
@@ -303,6 +328,7 @@ export class Game {
     this.camBlend = 0;
     this.player.setMods({});
     this.player.fly = this.player.noclip = false;
+    this.player.frozen = false;
     this.avatar.root.visible = true;
     this.cam.maxDist = 22;
   }
@@ -355,6 +381,7 @@ export class Game {
       this.current = o;
       this.session = new PlaySession(this, {
         world: o.world, rules: sanitizeRules(o.rules), mode: 'play', key: o.key, name: o.name, theme: o.theme, rewardable: o.rewardable,
+        minigame: o.minigame || null,
       });
       this.setState('play');
       this.joinWorld(o.room);
@@ -366,11 +393,18 @@ export class Game {
   playFeatured(id) {
     const f = featuredById(id);
     if (!f) return;
-    const { world, rules, theme } = f.make();
+    const { world, rules, theme, minigame } = f.make();
     return this.enterPlay({
-      world, rules, theme, key: 'featured:' + id, name: f.name, rewardable: true, room: 'w-f-' + id,
+      world, rules, theme, minigame, key: 'featured:' + id, name: f.name, rewardable: true, room: 'w-f-' + id,
       fresh: async () => f.make().world,
+      replay: () => this.playFeatured(id),
     });
+  }
+
+  /** Start the current island again from a fresh copy (minigames change their world). */
+  replayCurrent() {
+    if (this.current?.replay) return this.current.replay();
+    this.session?.restartRun();
   }
 
   async playMine(id) {
@@ -409,7 +443,7 @@ export class Game {
     const p = this.profile;
     p.stats.wins++;
     const time = s.runTime;
-    const res = { won: true, title: 'Island cleared!', time, session: s, reward: 0, first: false, best: null, newBest: false };
+    const res = { won: true, title: s.winTitle || 'Island cleared!', subtitle: s.winSubtitle || '', stats: s.winStats || null, time, session: s, reward: 0, first: false, best: null, newBest: false };
     if (s.mode === 'play') {
       const rec = p.cleared[s.key] || { wins: 0, best: null };
       res.first = !rec.wins;
@@ -680,7 +714,7 @@ export class Game {
       l: this.profile.look,
       p: [r2(b.pos.x), r2(b.pos.y), r2(b.pos.z)],
       r: r2(p.facing),
-      a: [b.onGround ? 1 : 0, r2(p.speed), r2(b.vel.y), (p.gliding ? 1 : 0) | (p.climbing ? 2 : 0) | (p.fly ? 4 : 0)],
+      a: [b.onGround ? 1 : 0, r2(p.speed), r2(b.vel.y), (p.gliding ? 1 : 0) | (p.climbing ? 2 : 0) | (p.fly ? 4 : 0) | (p.inWater && !b.onGround ? 8 : 0)],
       e: this.emote,
       k: p.mods.tiny ? 1 : 0,
       v: this.avatar.root.visible ? 1 : 0,

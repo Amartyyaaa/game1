@@ -2,6 +2,9 @@
 // smart blocks and rule cards players use, and the starter for new islands.
 import { World, Builder } from '../world/world.js';
 import { B } from '../world/blocks.js';
+import { makeColorCrash } from './games/colorcrash.js';
+import { makeCrumbleArena } from './games/crumble.js';
+import { makeBopBrawl } from './games/bop.js';
 
 function makeNoise(seed) {
   const h = (x, z) => {
@@ -95,6 +98,8 @@ function sunnySteps() {
   lampPost(b, 23, 17, 119);
   lampPost(b, 29, 17, 119);
   b.set(26, 17, 124, B.COIN);
+  b.sprinkle(16, 0, 32, 16, 0.3);
+  b.sprinkle(17, 110, 36, 127, 0.3);
   return { world: w, rules: {}, theme: 'day' };
 }
 
@@ -214,6 +219,7 @@ function coinCanyon() {
       if (!w.get(x, h, z)) w.set(x, h, z, B.COIN);
     }
   }
+  b.sprinkle(0, 0, 79, 79, 0.16);
   const sx = 40, sz = 70;
   const sh = H(sx, sz);
   b.box(sx - 1, sh, sz - 1, sx + 1, sh, sz + 1, B.PLANKS);
@@ -268,16 +274,32 @@ function moonGarden() {
   // floating crystals for atmosphere
   for (let i = 0; i < 18; i++) {
     const x = b.ri(4, 60), y = b.ri(6, 54), z = b.ri(4, 60);
-    if (!w.get(x, y, z) && !w.get(x, y - 1, z) && !w.get(x, y + 1, z)) w.set(x, y, z, i % 2 ? B.LAMP : B.CYAN);
+    if (!w.get(x, y, z) && !w.get(x, y - 1, z) && !w.get(x, y + 1, z)) w.set(x, y, z, i % 2 ? B.LAMP : B.CRYSTAL);
   }
+  b.sprinkle(0, 0, 63, 63, 0.35, [[B.TALL_GRASS, 0.4], [B.FLOWER_BLUE, 0.25], [B.FLOWER_RED, 0.12], [B.MUSHROOM, 0.23]]);
   return { world: w, rules: { moon: true, night: true }, theme: 'night' };
 }
 
+// Genres, in the order the Games panel shows them.
+export const KINDS = [
+  { id: 'obby', name: 'Obby', color: '#f59e0b' },
+  { id: 'party', name: 'Party', color: '#ec4899' },
+  { id: 'survival', name: 'Survival', color: '#ef4444' },
+  { id: 'adventure', name: 'Adventure', color: '#22c55e' },
+  { id: 'racing', name: 'Racing', color: '#06b6d4' },
+  { id: 'tycoon', name: 'Tycoon', color: '#a855f7' },
+  { id: 'chill', name: 'Chill', color: '#3b82f6' },
+];
+
+// mg: the island runs a minigame (rounds, bots...), so it can't be remixed as a plain island
 export const FEATURED = [
-  { id: 'sunny', name: 'Sunny Steps', blurb: 'The classic obstacle run. Meet every smart block.', color: '#facc15', rules: {}, make: sunnySteps },
-  { id: 'lava', name: 'Lava Tower', blurb: 'Climb the spiral before the lava catches you.', color: '#ff5a1f', rules: { lava: 'normal', double: true }, make: lavaTower },
-  { id: 'canyon', name: 'Coin Canyon', blurb: 'Grab every coin against the clock. Glide from the mesas.', color: '#eab308', rules: { coins: true, timer: 240, glider: true }, make: coinCanyon },
-  { id: 'moon', name: 'Moonlight Garden', blurb: 'Floaty jumps between glowing islets at night.', color: '#8b5cf6', rules: { moon: true, night: true }, make: moonGarden },
+  { id: 'sunny', name: 'Sunny Steps', kind: 'obby', blurb: 'The classic obstacle run. Meet every smart block.', color: '#facc15', rules: {}, make: sunnySteps },
+  { id: 'lava', name: 'Lava Tower', kind: 'obby', blurb: 'Climb the spiral before the lava catches you.', color: '#ff5a1f', rules: { lava: 'normal', double: true }, make: lavaTower },
+  { id: 'moon', name: 'Moonlight Garden', kind: 'obby', blurb: 'Floaty jumps between glowing islets at night.', color: '#8b5cf6', rules: { moon: true, night: true }, make: moonGarden },
+  { id: 'colorcrash', name: 'Color Crash', kind: 'party', mg: true, blurb: 'Run to the colour that is called before the floor drops. Last one standing wins.', color: '#f43f5e', tags: ['vs bots'], make: makeColorCrash },
+  { id: 'crumble', name: 'Crumble Arena', kind: 'party', mg: true, blurb: 'Three floors that fall away under your feet. Keep moving and stay out of the lava.', color: '#22d3ee', tags: ['vs bots'], make: makeCrumbleArena },
+  { id: 'bop', name: 'Bop Brawl', kind: 'party', mg: true, blurb: 'Bop everyone off a shrinking sky arena. Grab the power orb for mega bops.', color: '#fb7185', tags: ['vs bots'], make: makeBopBrawl },
+  { id: 'canyon', name: 'Coin Canyon', kind: 'adventure', blurb: 'Grab every coin against the clock. Glide from the mesas.', color: '#eab308', rules: { coins: true, timer: 240, glider: true }, make: coinCanyon },
 ];
 
 export function featuredById(id) {
@@ -291,112 +313,6 @@ export function newIslandWorld() {
   b.island(32, 12, 32, 8, 8);
   w.set(32, 12, 32, B.SPAWN);
   b.tree(27, 13, 28, 4);
+  b.sprinkle(22, 22, 42, 42, 0.12);
   return w;
-}
-
-// --------------------------------------------------------------------- Hub
-export function hubWorld() {
-  const w = new World(96, 40, 96);
-  const b = new Builder(w, 7);
-  const C = 48, Y = 12;
-  b.island(C, Y, C, 30, 14);
-  // plaza and paths
-  for (let z = 0; z < 96; z++)
-    for (let x = 0; x < 96; x++) {
-      const r = Math.hypot(x - C + 0.5, z - C + 0.5);
-      if (w.get(x, Y, z) !== B.GRASS) continue;
-      if (r <= 9.5) w.set(x, Y, z, B.STONE);
-      else if (r >= 15 && r <= 17) w.set(x, Y, z, B.PLANKS);
-    }
-  // fountain
-  for (let z = C - 4; z <= C + 4; z++)
-    for (let x = C - 4; x <= C + 4; x++) {
-      const r = Math.hypot(x - C, z - C);
-      if (r <= 3.6 && r > 2.6) w.set(x, Y + 1, z, B.WHITE);
-      else if (r <= 2.6) w.set(x, Y + 1, z, B.GLASS);
-    }
-  b.box(C, Y + 1, C, C, Y + 3, C, B.WHITE);
-  w.set(C, Y + 4, C, B.LAMP);
-
-  const portals = [];
-  const arch = (cx, cz, axis, color, target, label, sub) => {
-    for (let i = -2; i <= 2; i++)
-      for (let h = 1; h <= 6; h++) {
-        if (Math.abs(i) !== 2 && h !== 6) continue;
-        const x = axis === 'x' ? cx + i : cx;
-        const z = axis === 'x' ? cz : cz + i;
-        w.set(x, Y + h, z, color);
-      }
-    // floor in and around the arch
-    for (let i = -2; i <= 2; i++)
-      for (let d = -2; d <= 2; d++) {
-        const x = axis === 'x' ? cx + i : cx + d;
-        const z = axis === 'x' ? cz + d : cz + i;
-        w.set(x, Y, z, B.STONE);
-      }
-    // a path from the arch to the ring
-    const dirX = Math.sign(C - cx), dirZ = Math.sign(C - cz);
-    for (let s = 3; s < 30; s++) {
-      const x = axis === 'x' ? cx : cx + dirX * s;
-      const z = axis === 'x' ? cz + dirZ * s : cz;
-      const r = Math.hypot(x - C, z - C);
-      if (r < 15) break;
-      for (let o = -1; o <= 1; o++) {
-        const px = axis === 'x' ? x + o : x, pz = axis === 'x' ? z : z + o;
-        if (w.get(px, Y, pz) === B.GRASS) w.set(px, Y, pz, B.STONE);
-      }
-    }
-    portals.push({ x: cx, y: Y + 1, z: cz, axis, color, target, label, sub });
-  };
-  arch(36, 26, 'x', B.ORANGE, 'featured:lava', 'Lava Tower', 'Rising Lava, Double Jump');
-  arch(48, 26, 'x', B.YELLOW, 'featured:sunny', 'Sunny Steps', 'Classic run');
-  arch(60, 26, 'x', B.LIME, 'featured:canyon', 'Coin Canyon', 'Coin Rush, Countdown, Glider');
-  arch(25, 42, 'z', B.PURPLE, 'featured:moon', 'Moonlight Garden', 'Moon Gravity, Night');
-  arch(25, 56, 'z', B.CYAN, 'gallery', 'Community Islands', 'Play what others built');
-  arch(71, 42, 'z', B.GREEN, 'create', 'Create an Island', 'Build your own game');
-  arch(71, 56, 'z', B.BLUE, 'mine', 'My Islands', 'Edit, test and share');
-
-  // wardrobe booth
-  const WX = 48, WZ = 72;
-  b.box(WX - 2, Y, WZ - 2, WX + 2, Y, WZ + 2, B.STONE);
-  b.box(WX - 1, Y, WZ - 1, WX + 1, Y, WZ + 1, B.PINK);
-  for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) b.box(WX + dx, Y + 1, WZ + dz, WX + dx, Y + 4, WZ + dz, B.LOG);
-  b.box(WX - 3, Y + 5, WZ - 3, WX + 3, Y + 5, WZ + 3, B.PINK);
-  b.box(WX - 2, Y + 6, WZ - 2, WX + 2, Y + 6, WZ + 2, B.WHITE);
-  for (let s = 4; s < 14; s++) for (let o = -1; o <= 1; o++) if (w.get(WX + o, Y, WZ - s) === B.GRASS) w.set(WX + o, Y, WZ - s, B.STONE);
-
-  // trees, lamps and benches
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2 + 0.13;
-    const r = 23 + (i % 3) * 1.7;
-    const x = Math.round(C + Math.cos(a) * r), z = Math.round(C + Math.sin(a) * r);
-    let clear = true;
-    for (let dz = -3; dz <= 3 && clear; dz++)
-      for (let dx = -3; dx <= 3; dx++) {
-        const id = w.get(x + dx, Y, z + dz);
-        if (id !== B.GRASS || w.get(x + dx, Y + 1, z + dz)) { clear = false; break; }
-      }
-    if (clear) b.tree(x, Y + 1, z, 3 + (i % 3));
-  }
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    lampPost(b, Math.round(C + Math.cos(a) * 12), Y + 1, Math.round(C + Math.sin(a) * 12), 2);
-  }
-  for (const [x, z] of [[41, 60], [55, 60]]) b.box(x - 1, Y + 1, z, x + 1, Y + 1, z, B.PLANKS);
-  // flower beds
-  const flowers = [B.PINK, B.YELLOW, B.WHITE, B.PURPLE, B.RED];
-  for (let i = 0; i < 40; i++) {
-    const x = b.ri(22, 74), z = b.ri(22, 74);
-    if (w.get(x, Y, z) === B.GRASS && !w.get(x, Y + 1, z) && Math.hypot(x - C, z - C) > 10) {
-      w.set(x, Y + 1, z, b.rand() < 0.55 ? B.LEAVES : flowers[i % flowers.length]);
-    }
-  }
-  w.set(48, Y, 58, B.SPAWN);
-  return {
-    world: w,
-    spawn: { x: 48.5, y: Y + 1, z: 58.5, yaw: Math.PI },
-    portals,
-    wardrobe: { x0: WX - 1, x1: WX + 2, z0: WZ - 1, z1: WZ + 2, y: Y + 1 },
-    npc: { x: 44.5, y: Y + 1, z: 52.5, yaw: Math.PI * 0.85 },
-  };
 }

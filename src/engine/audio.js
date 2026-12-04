@@ -160,6 +160,84 @@ export class Sound {
       case 'tick':
         this.tone({ type: 'square', f0: 1200, dur: 0.03, gain: 0.03 });
         break;
+      case 'bop':
+        this.tone({ type: 'square', f0: 220, f1: 90, dur: 0.12, gain: 0.08 * k });
+        this.noise({ dur: 0.1, gain: 0.18 * k, type: 'bandpass', f0: 1400, f1: 500, q: 1.2 });
+        break;
+      case 'pop':
+        this.tone({ type: 'sine', f0: 700, f1: 1500, dur: 0.12, gain: 0.12 });
+        this.noise({ dur: 0.08, gain: 0.1, type: 'highpass', f0: 3000 });
+        break;
+      case 'round':
+        [659, 880].forEach((f, i) => this.tone({ type: 'triangle', f0: f, dur: 0.16, gain: 0.1, at: i * 0.1 }));
+        break;
+      case 'count':
+        this.tone({ type: 'triangle', f0: 660, dur: 0.12, gain: 0.1 });
+        break;
+      case 'go':
+        this.tone({ type: 'triangle', f0: 1046, dur: 0.35, gain: 0.12 });
+        this.tone({ type: 'sine', f0: 1318, dur: 0.35, gain: 0.06, at: 0.02 });
+        break;
+      case 'whoosh':
+        this.noise({ dur: 0.35, gain: 0.14 * k, type: 'bandpass', f0: 500, f1: 2600, q: 1.5 });
+        break;
+      case 'ring':
+        [988, 1318, 1760].forEach((f, i) => this.tone({ type: 'sine', f0: f, dur: 0.22, gain: 0.08, at: i * 0.05 }));
+        break;
+      case 'explode':
+        this.noise({ dur: 0.9, gain: 0.32 * k, type: 'lowpass', f0: 1200, f1: 60 });
+        this.tone({ type: 'sine', f0: 90, f1: 30, dur: 0.6, gain: 0.25 * k });
+        break;
+      case 'thunder':
+        this.noise({ dur: 1.6, gain: 0.35, type: 'lowpass', f0: 700, f1: 40 });
+        this.noise({ dur: 0.15, gain: 0.25, type: 'highpass', f0: 2500 });
+        break;
+      case 'rumble':
+        this.noise({ dur: 1.2, gain: 0.22, type: 'lowpass', f0: 180, f1: 60 });
+        break;
+      case 'wind':
+        this.noise({ dur: 1.4, gain: 0.12, type: 'bandpass', f0: 300, f1: 900, q: 0.8 });
+        break;
+      case 'alarm':
+        [0, 0.28].forEach((at) => this.tone({ type: 'square', f0: 880, f1: 660, dur: 0.22, gain: 0.05, at }));
+        break;
+      case 'cash':
+        this.tone({ type: 'triangle', f0: 1318, dur: 0.06, gain: 0.08 });
+        this.tone({ type: 'triangle', f0: 1760, dur: 0.16, gain: 0.08, at: 0.05 });
+        break;
+      case 'mine':
+        this.noise({ dur: 0.06, gain: 0.14, type: 'bandpass', f0: 2200, q: 2 });
+        this.tone({ type: 'square', f0: 300 + Math.random() * 80, dur: 0.04, gain: 0.03 });
+        break;
+      case 'crack':
+        this.noise({ dur: 0.2, gain: 0.2, type: 'bandpass', f0: 1600, f1: 400, q: 1.4 });
+        break;
+      case 'bite':
+        this.tone({ type: 'sine', f0: 520, f1: 760, dur: 0.1, gain: 0.12 });
+        this.tone({ type: 'sine', f0: 520, f1: 760, dur: 0.1, gain: 0.12, at: 0.14 });
+        break;
+      case 'reel':
+        this.tone({ type: 'square', f0: 1800 + Math.random() * 300, dur: 0.02, gain: 0.015 });
+        break;
+      case 'catch':
+        [784, 988, 1175, 1568].forEach((f, i) => this.tone({ type: 'triangle', f0: f, dur: 0.22, gain: 0.1, at: i * 0.07 }));
+        break;
+      case 'snap':
+        this.noise({ dur: 0.12, gain: 0.2, type: 'highpass', f0: 1800 });
+        this.tone({ type: 'sawtooth', f0: 400, f1: 80, dur: 0.25, gain: 0.05 });
+        break;
+      case 'ghost':
+        this.tone({ type: 'sine', f0: 330, f1: 220, dur: 1.0, gain: 0.06, attack: 0.2 });
+        this.tone({ type: 'sine', f0: 335, f1: 226, dur: 1.0, gain: 0.05, attack: 0.25 });
+        break;
+      case 'hurt':
+        this.tone({ type: 'square', f0: 300, f1: 120, dur: 0.22, gain: 0.07 });
+        this.noise({ dur: 0.18, gain: 0.12, f0: 900, f1: 200 });
+        break;
+      case 'splash':
+        this.noise({ dur: 0.45, gain: 0.2 * k, type: 'lowpass', f0: 2600, f1: 300 });
+        this.tone({ type: 'sine', f0: 420, f1: 140, dur: 0.18, gain: 0.06 * k });
+        break;
       default:
         break;
     }

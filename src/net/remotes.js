@@ -78,7 +78,7 @@ export class RemotePlayers {
       const [g, sp, vy, flags] = r.anim;
       r.avatar.animate(dt, {
         grounded: !!g, speed: sp || 0, vy: vy || 0,
-        gliding: !!(flags & 1), climbing: !!(flags & 2), flying: !!(flags & 4), emote: r.emote,
+        gliding: !!(flags & 1), climbing: !!(flags & 2), flying: !!(flags & 4), swimming: !!(flags & 8), emote: r.emote,
       });
     }
   }

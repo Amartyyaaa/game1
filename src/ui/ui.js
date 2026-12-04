@@ -74,6 +74,54 @@ export class UI {
     setTimeout(() => t.remove(), 3100);
   }
 
+  /** A big message in the middle of the screen ("Round 3!", "Knocked out!"). */
+  announce(text, { color = '#ffffff', sub = '', duration = 1.8 } = {}) {
+    const el = this.announceEl;
+    el.firstChild.textContent = text;
+    el.lastChild.textContent = sub;
+    el.style.setProperty('--ac', color);
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    clearTimeout(this._annT);
+    this._annT = setTimeout(() => el.classList.remove('show'), duration * 1000);
+  }
+
+  /** Minigame extras on the HUD: badges, hearts and a progress bar. */
+  updateExtras(info, mg) {
+    const badges = info.badges || [];
+    const bk = JSON.stringify(badges);
+    if (bk !== this._badgeKey) {
+      this._badgeKey = bk;
+      clear(this.hudBadges);
+      for (const b of badges) this.hudBadges.append(h('span', { class: 'badge-pill', style: { '--bc': b.color || '#3b82f6' } }, b.icon ? icon(b.icon) : null, b.text));
+    }
+    const hk = info.hearts ? `${info.hearts.n}/${info.hearts.max}` : '';
+    if (hk !== this._heartKey) {
+      this._heartKey = hk;
+      clear(this.hudHearts);
+      if (info.hearts) for (let i = 0; i < info.hearts.max; i++) this.hudHearts.append(icon(i < info.hearts.n ? 'heart' : 'heartEmpty'));
+    }
+    const bar = info.bar;
+    this.hudBar.classList.toggle('on', !!bar);
+    if (bar) {
+      const [label, track] = this.hudBar.children;
+      this.set(label, 'barLabel', bar.label || '');
+      const [zone, fill, mark] = track.children;
+      fill.style.width = `${Math.round(Math.max(0, Math.min(1, bar.value)) * 1000) / 10}%`;
+      fill.style.background = bar.color || '#22c55e';
+      zone.style.display = bar.zone ? 'block' : 'none';
+      if (bar.zone) {
+        zone.style.left = `${bar.zone[0] * 100}%`;
+        zone.style.width = `${(bar.zone[1] - bar.zone[0]) * 100}%`;
+      }
+      mark.style.display = bar.mark != null ? 'block' : 'none';
+      if (bar.mark != null) mark.style.left = `${bar.mark * 100}%`;
+    }
+    const act = mg?.actionLabel || null;
+    if (this.touch.actionLabel !== act) this.touch.setAction(act);
+  }
+
   // ------------------------------------------------------------- modals
   openModal(id, { title = '', body, cls = '', pause = true, closable = true, backdrop = true, onClose = null } = {}) {
     this.closeModal(id, true);
@@ -185,6 +233,11 @@ export class UI {
     this.hudTitle = h('div', { class: 'hud-title' });
     this.hudObj = h('div', { class: 'hud-obj' });
     this.hudCoins = h('span', { class: 'hud-run-coins' });
+    this.hudHearts = h('div', { class: 'hud-hearts' });
+    this.hudBadges = h('div', { class: 'hud-badges' });
+    this.announceEl = h('div', { class: 'announce', 'aria-live': 'polite' }, h('div', { class: 'ann-main' }), h('div', { class: 'ann-sub' }));
+    this.hudBar = h('div', { class: 'hud-bar' }, h('span', { class: 'hb-label' }),
+      h('div', { class: 'hb-track' }, h('div', { class: 'hb-zone' }), h('div', { class: 'hb-fill' }), h('div', { class: 'hb-mark' })));
     this.hubStatus = h('div', { class: 'hud-sub' });
     this.ruleChips = h('div', { class: 'rule-chips' });
     this.timerEl = h('div', { class: 'hud-timer' });
@@ -194,9 +247,12 @@ export class UI {
     this.playerList = h('div', { class: 'player-list' });
     this.wallet = h('button', { class: 'chip wallet', title: 'Your coins. Spend them in the Wardrobe', onclick: () => g.state === 'hub' && this.openWardrobe() }, icon('coin'), this.walletEl);
     this.hud = h('div', { class: 'hud' },
-      h('div', { class: 'hud-tl card' }, this.hudTitle, this.hubStatus, h('div', { class: 'hud-obj-row' }, this.hudObj, this.hudCoins), this.ruleChips),
+      h('div', { class: 'hud-tl card' }, this.hudTitle, this.hubStatus, h('div', { class: 'hud-obj-row' }, this.hudObj, this.hudCoins), this.hudHearts, this.hudBadges, this.ruleChips),
+      this.announceEl,
+      this.hudBar,
       h('div', { class: 'hud-tc' }, this.timerEl, this.lavaEl),
       h('div', { class: 'hud-tr' },
+        h('button', { class: 'chip games-btn', title: 'All games (G)', onclick: () => this.openGames() }, icon('games'), h('span', { class: 'lbl' }, 'Games')),
         this.wallet,
         h('button', { class: 'chip players', title: 'Players here', onclick: () => this.togglePlayerList() }, icon('users'), this.playersEl),
         h('button', { class: 'icon-btn menu-btn', title: 'Menu (Esc)', 'aria-label': 'Menu', icon: 'menu', onclick: () => this.openMenu() }),
@@ -244,7 +300,8 @@ export class UI {
       this.lavaEl.style.display = 'none';
       const online = Object.values(g.platform.lobbyCounts || {}).reduce((a, b) => a + b, 0);
       this.set(this.hubStatus, 'status', online > 1 ? `${online} players online` : g.platform.statusText);
-      this.set(this.hudHint, 'hint', g.isTouch ? '' : 'WASD move · Space jump · Drag to look · T chat · 1-4 emotes');
+      this.set(this.hudHint, 'hint', g.isTouch ? '' : 'WASD move · Space jump · Drag to look · T chat · 1-4 emotes · G games');
+      this.updateExtras({}, null);
       return;
     }
     const info = s.hud();
@@ -268,10 +325,12 @@ export class UI {
       this.set(this.lavaEl.lastChild, 'lava', d < 0.5 ? 'Lava!' : `Lava ${d.toFixed(0)} m below`);
       this.lavaEl.classList.toggle('danger', d < 4);
     } else this.lavaEl.style.display = 'none';
+    const act = s.mg?.actionLabel;
     const hint = mode === 'test'
       ? 'Testing · Enter: back to building · R: last checkpoint'
-      : (g.isTouch ? '' : 'R: back to checkpoint · V: first person · Esc: menu');
+      : (g.isTouch ? '' : s.mg ? `${act ? `F or click: ${act} · ` : ''}${s.mg.hint || 'R: restart · Esc: menu'}` : 'R: back to checkpoint · V: first person · Esc: menu');
     this.set(this.hudHint, 'hint', hint);
+    this.updateExtras(info, s.mg);
   }
 
   togglePlayerList() {

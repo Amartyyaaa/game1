@@ -1,9 +1,10 @@
 // Turns input into movement: running, jumping (with coyote time and jump
 // buffering so it feels fair), double jump, gliding, climbing, flying in
 // build mode, and the physical side of smart blocks (bounce, boost, ice,
-// conveyors).
+// conveyors), swimming in water, and knockback / wind for the minigames.
+import * as THREE from 'three';
 import { Body, stepBody, supportCells } from './physics.js';
-import { BLOCKS, solidNow } from '../world/blocks.js';
+import { BLOCKS, WATER, solidNow } from '../world/blocks.js';
 
 export const MOVE = {
   speed: 6.4,
@@ -17,6 +18,8 @@ export const MOVE = {
 };
 
 const NORMAL_SIZE = { w: 0.6, h: 1.75 };
+// what a frozen player "presses": nothing
+const FROZEN_INPUT = { moveAxis: () => ({ x: 0, z: 0 }), jumpPressed: () => false, jumpHeld: () => false, downHeld: () => false, isDown: () => false };
 const TINY_SIZE = { w: 0.34, h: 0.86 };
 
 function lerpAngle(a, b, k) {
@@ -43,6 +46,23 @@ export class PlayerController {
     this.mods = { speed: 1, gravity: 1, jump: 1, doubleJump: false, glider: false, tiny: false };
     this.events = [];
     this.moveInput = { x: 0, z: 0 };
+    this.inWater = false;
+    this.headUnder = false;
+    this.stun = 0;                       // knocked back: hardly any control for a moment
+    this.force = new THREE.Vector3();    // wind / updrafts, cleared every frame
+    this.frozen = false;                 // minigames can hold a player still (countdowns)
+  }
+
+  /** Knock the body: add velocity and take away control for `stun` seconds. */
+  impulse(vx, vy, vz, stun = 0.4) {
+    const b = this.body;
+    b.vel.x += vx;
+    b.vel.z += vz;
+    if (vy) {
+      b.vel.y = Math.max(b.vel.y, 0) + vy;
+      b.onGround = false;
+    }
+    this.stun = Math.max(this.stun, stun);
   }
 
   setMods(mods) {
@@ -58,6 +78,8 @@ export class PlayerController {
     this.body.onGround = false;
     this.boostTime = 0;
     this.jumps = 0;
+    this.stun = 0;
+    this.force.set(0, 0, 0);
     this.gliding = this.climbing = false;
     if (facing !== null) this.facing = facing;
   }
@@ -68,6 +90,7 @@ export class PlayerController {
 
   update(dt, input, camYaw, world, time, firstPerson = false) {
     const b = this.body;
+    if (this.frozen) input = FROZEN_INPUT;
     const ax = input.moveAxis();
     this.moveInput = ax;
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
@@ -81,15 +104,33 @@ export class PlayerController {
 
     if (this.fly) return this.updateFly(dt, input, mx, mz, world, time);
 
+    // water: are we in it, and is our head under?
+    const px = Math.floor(b.pos.x), pz = Math.floor(b.pos.z);
+    const feetW = WATER[world.get(px, Math.floor(b.pos.y + 0.15), pz)] === 1;
+    const midW = WATER[world.get(px, Math.floor(b.pos.y + b.h * 0.5), pz)] === 1;
+    this.headUnder = WATER[world.get(px, Math.floor(b.pos.y + b.h * 0.9), pz)] === 1;
+    const wasIn = this.inWater;
+    this.inWater = feetW || midW;
+    if (this.inWater && !wasIn) {
+      if (b.vel.y < -4) this.events.push({ type: 'splash', speed: -b.vel.y });
+      b.vel.y *= 0.35;
+      this.gliding = false;
+    }
+
     const support = BLOCKS[this.support];
     const onIce = b.onGround && support?.slippery;
     const boost = this.boostTime > 0 ? 1.75 : 1;
     this.boostTime -= dt;
-    const maxSpeed = MOVE.speed * this.mods.speed * boost * (this.gliding ? 1.3 : 1) * (this.mods.tiny ? 0.85 : 1);
-    const accel = b.onGround ? (onIce ? MOVE.accelIce : MOVE.accelGround) : MOVE.accelAir;
+    const swim = this.inWater && !b.onGround;
+    const maxSpeed = MOVE.speed * this.mods.speed * boost * (this.gliding ? 1.3 : 1) * (this.mods.tiny ? 0.85 : 1) * (this.inWater ? 0.62 : 1);
+    let accel = b.onGround ? (onIce ? MOVE.accelIce : MOVE.accelGround) : swim ? 7 : MOVE.accelAir;
+    if (this.stun > 0) accel *= 0.08;
+    this.stun -= dt;
     const k = 1 - Math.exp(-accel * dt);
     b.vel.x += (mx * maxSpeed - b.vel.x) * k;
     b.vel.z += (mz * maxSpeed - b.vel.z) * k;
+    b.vel.addScaledVector(this.force, dt);
+    this.force.set(0, 0, 0);
 
     // vines: climb instead of falling
     this.climbing = b.forEachCell((x, y, z) => BLOCKS[world.get(x, y, z)]?.climb === true, 0.06, 0);
@@ -108,6 +149,18 @@ export class PlayerController {
       const down = input.downHeld();
       b.vel.y = up ? 4.8 : down ? -4.8 : Math.max(b.vel.y - g * dt, -1.6);
       this.jumps = 0;
+    } else if (this.inWater && !b.onGround) {
+      // swimming: hold Jump to rise, Down to dive, otherwise sink slowly
+      this.jumps = 0;
+      this.gliding = false;
+      const target = input.jumpHeld() ? 4.6 : input.downHeld() ? -4.5 : -1.8;
+      b.vel.y += (target - b.vel.y) * (1 - Math.exp(-dt * (input.jumpHeld() || input.downHeld() ? 5 : 2.5)));
+      // bobbing at the surface: a jump lifts you out onto the bank
+      if (!midW && input.jumpPressed()) {
+        b.vel.y = MOVE.jump * 0.85 * this.mods.jump;
+        this.jumping = true;
+        this.events.push({ type: 'jump' });
+      }
     } else {
       if (this.jumpBuffer > 0 && (b.onGround || this.coyote > 0)) {
         b.vel.y = MOVE.jump * this.mods.jump;
@@ -208,6 +261,7 @@ export class PlayerController {
       gliding: this.gliding,
       climbing: this.climbing,
       flying: this.fly,
+      swimming: this.inWater && !b.onGround,
       emote,
     };
   }

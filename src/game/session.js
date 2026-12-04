@@ -9,6 +9,7 @@ import { WorldMesh } from '../world/mesher.js';
 import { WorldEntities, cellKey, makePortal, inPortal, tickPortals } from './entities.js';
 import { rulesToMods, objectiveFor, LAVA_SPEEDS, RULE_BY_ID } from './rules.js';
 import { Avatar } from '../player/avatar.js';
+import { createMinigame } from './games/index.js';
 
 const BLOCK_HEX = (id) => BLOCKS[id]?.color ?? 0xffffff;
 
@@ -29,7 +30,9 @@ function lavaPlane() {
 }
 
 const TIPS = [
-  'Walk into a portal to jump into an island!',
+  'Walk into a portal to jump into a game!',
+  'Press G (or the Games button) to see every game.',
+  'Party games are on the east side. Obbies are to the north.',
   'Every island is built from smart blocks and rule cards.',
   'Make your own game at the green portal. No coding needed!',
   'Coins buy hats, faces and capes at the Wardrobe.',
@@ -54,7 +57,8 @@ export class PlaySession {
     this.mesh = new WorldMesh(this.world, scene);
     this.entities = new WorldEntities(scene, this.world);
     this.counts = { coins: this.world.count(B.COIN), finish: this.world.count(B.FINISH) };
-    this.objective = this.mode === 'hub' ? { type: 'hub', text: '' } : objectiveFor(this.rules, this.counts);
+    this.mg = opts.minigame ? createMinigame(opts.minigame, this) : null;
+    this.objective = this.mode === 'hub' ? { type: 'hub', text: '' } : this.mg ? this.mg.objective : objectiveFor(this.rules, this.counts);
     this.crumbles = new Map();
     this.time = 0;
     this.runTime = 0;
@@ -111,6 +115,14 @@ export class PlaySession {
         scene.add(g);
         this.portals.push({ ...p, group: g });
       }
+      // big signs over each group of portals
+      this.signs = [];
+      for (const sg of opts.hub.signs || []) {
+        const sprite = makeTextSprite(sg.text, sg.small ? { height: 0.6, px: 56, weight: 700, bg: 'rgba(236,72,153,0.85)' } : { height: 1.3, px: 72, weight: 700, bg: 'rgba(16,20,38,0.7)' });
+        sprite.position.set(sg.x, sg.y, sg.z);
+        scene.add(sprite);
+        this.signs.push(sprite);
+      }
       const n = opts.hub.npc;
       this.npc = new Avatar({ skin: '#ffe066', shirt: '#22c55e', pants: '#14532d', hairColor: '#f2f2f2', face: 'grin', hair: 'none', hat: 'propeller', back: 'backpack' });
       this.npc.setName('Pip the Guide');
@@ -122,6 +134,7 @@ export class PlaySession {
     }
 
     this.respawn(true);
+    this.mg?.start();
   }
 
   /** Which way to face at the start: towards the finish, or the middle of the island. */
@@ -161,6 +174,11 @@ export class PlaySession {
   }
 
   restartRun() {
+    // minigames change their island as they go: start them again from scratch
+    if (this.mg) {
+      this.game.replayCurrent();
+      return;
+    }
     for (const c of this.crumbles.values()) if (c.state === 'gone') this.world.set(c.x, c.y, c.z, B.CRUMBLE);
     this.crumbles.clear();
     this.entities.resetCoins();
@@ -194,7 +212,13 @@ export class PlaySession {
       this.checkCoins();
       this.checkRules(dt);
       if (this.mode === 'hub') this.checkHub(dt);
-      if (g.input.wasPressed('KeyR') && this.mode !== 'hub') this.die('reset');
+      if (g.input.wasPressed('KeyR') && this.mode !== 'hub' && !this.mg?.noReset) this.die('reset');
+      // F, a click on the world, or the touch button: the minigame's action
+      const clicks = g.input.consumeClicks();
+      if (this.mg && this.state === 'playing') {
+        const click = clicks.find((c) => c.button === 0) || null;
+        if (click || g.input.actionPressed()) this.mg.onAction(click);
+      }
     } else if (this.state === 'dead') {
       this.deadTimer -= dt;
       if (this.deadTimer <= 0) this.afterDeath();
@@ -203,6 +227,7 @@ export class PlaySession {
       g.player.body.vel.set(0, 0, 0);
     }
     this.updateCrumbles();
+    this.mg?.update(dt);
     if (this.lava && this.state === 'playing' && this.runTime > this.lava.delay) {
       this.lava.y += this.lava.speed * dt;
     }
@@ -237,6 +262,10 @@ export class PlaySession {
           g.sound.play('bounce');
           g.avatar.landed(14);
           g.particles.emit(b.pos.x, b.pos.y, b.pos.z, 16, { colors: [0xff4fa3, 0xffffff, 0xffd1e8], speed: 3.5, up: 2, life: 0.6, size: 0.14 });
+          break;
+        case 'splash':
+          g.sound.play('splash', Math.min(1.5, e.speed / 20));
+          g.particles.emit(b.pos.x, b.pos.y + 0.6, b.pos.z, 22, { colors: [0xffffff, 0xbfe9ff, 0x7dd3fc], speed: 3.2, up: 5, life: 0.7, size: 0.12, gravity: 14 });
           break;
         case 'boost':
           g.sound.play('boost');
@@ -395,6 +424,7 @@ export class PlaySession {
   // ------------------------------------------------------- outcomes
   die(reason) {
     if (this.state !== 'playing') return;
+    if (this.mg?.onDeath(reason)) return;
     const g = this.game;
     const b = g.player.body;
     this.state = 'dead';
@@ -414,6 +444,7 @@ export class PlaySession {
 
   afterDeath() {
     const g = this.game;
+    if (this.mg?.afterDeath(this.deathReason)) return;
     if (this.rules.hardcore && this.deathReason !== 'reset') {
       g.ui.toast('One Life: back to the start!');
       this.restartRun();
@@ -442,12 +473,12 @@ export class PlaySession {
     g.onIslandWon(this);
   }
 
-  lose(text) {
+  lose(text, extra = {}) {
     if (this.state === 'won' || this.state === 'lost') return;
     this.state = 'lost';
     this.game.avatar.root.visible = true;
     this.game.sound.play('die');
-    this.game.ui.showResult({ won: false, title: text, session: this });
+    this.game.ui.showResult({ won: false, title: text, session: this, ...extra });
   }
 
   hud() {
@@ -458,7 +489,7 @@ export class PlaySession {
     if (limit) out.timer = Math.max(0, limit - this.runTime);
     else if (this.mode !== 'hub') out.elapsed = this.runTime;
     if (this.lava) out.lava = this.game.player.body.pos.y - this.lava.y;
-    return out;
+    return this.mg ? this.mg.hud(out) : out;
   }
 
   get ruleCards() {
@@ -466,6 +497,7 @@ export class PlaySession {
   }
 
   dispose() {
+    this.mg?.dispose();
     this.mesh.dispose();
     this.entities.dispose();
     for (const p of this.portals) {
@@ -478,6 +510,7 @@ export class PlaySession {
     }
     if (this.light) this.light.removeFromParent();
     if (this.npc) this.npc.dispose();
+    for (const sg of this.signs || []) disposeSprite(sg);
     this.game.avatar.root.scale.setScalar(1);
   }
 }
