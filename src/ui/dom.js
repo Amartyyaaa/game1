@@ -78,7 +78,7 @@ export const ICONS = {
   chair: svg('<path d="M7 3.5v17M7 12h10v8.5M7 12V3.5h8.5V12"/>'),
   eye: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
   heart: `<svg class="ico heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-8-5.2-8-10.8A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.7c0 5.6-8 10.8-8 10.8z" fill="#ff4d6d" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
-  heartEmpty: `<svg class="ico heart empty" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-8-5.2-8-10.8A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.7c0 5.6-8 10.8-8 10.8z" fill="rgba(0,0,0,0.35)" stroke="rgba(255,255,255,0.7)" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
+  heartEmpty: `<svg class="ico heart heart-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-8-5.2-8-10.8A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.7c0 5.6-8 10.8-8 10.8z" fill="rgba(0,0,0,0.35)" stroke="rgba(255,255,255,0.7)" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
   trophy: svg('<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3 3 0 0 0 3.5 4M16 6h3.5a3 3 0 0 1-3.5 4M12 13v4M8 20.5h8M9.5 17h5v3.5h-5z"/>'),
   flag: svg('<path d="M5 21V4M5 4.5c4-2 7 2 11 0v8c-4 2-7-2-11 0"/>'),
   gem: svg('<path d="M6 3.5h12l3.5 5L12 21 2.5 8.5z"/><path d="M2.5 8.5h19M9 3.5l-1.5 5L12 21l4.5-12.5-1.5-5"/>'),

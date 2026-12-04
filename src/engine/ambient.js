@@ -10,6 +10,7 @@ const MODES = {
   sunset: { color: [1.0, 0.72, 0.4], size: 0.08, glow: 0.7, count: 120, blink: 0, fall: 0.02, drift: 0.3 },
   night: { color: [0.75, 1.0, 0.45], size: 0.13, glow: 2.6, count: 140, blink: 1, fall: 0, drift: 0.5 },
   storm: { color: [0.75, 0.82, 0.95], size: 0.05, glow: 0.4, count: 220, blink: 0, fall: 16, drift: 0.2 },
+  acid: { color: [0.6, 1.0, 0.3], size: 0.07, glow: 0.9, count: 220, blink: 0, fall: 13, drift: 0.2 },
   off: { color: [1, 1, 1], size: 0, glow: 0, count: 0, blink: 0, fall: 0, drift: 0 },
 };
 

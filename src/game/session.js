@@ -89,7 +89,7 @@ export class PlaySession {
     game.renderer.setCenter(w.sx / 2, Math.min(w.sy / 2, 24), w.sz / 2, 46);
     game.renderer.setTheme(opts.theme || (this.rules.night ? 'night' : 'day'));
     if (this.rules.night) {
-      this.light = new THREE.PointLight(0xffd9a0, 14, 16, 1.4);
+      this.light = new THREE.PointLight(0xffd9a0, 4.5, 14, 1.6);
       this.light.position.set(0, 1.8, 0);
       game.avatar.root.add(this.light);
     }

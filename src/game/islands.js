@@ -5,6 +5,13 @@ import { B } from '../world/blocks.js';
 import { makeColorCrash } from './games/colorcrash.js';
 import { makeCrumbleArena } from './games/crumble.js';
 import { makeBopBrawl } from './games/bop.js';
+import { makeDisasterIsle } from './games/disaster.js';
+import { makeGhostGarden } from './games/ghost.js';
+import { makeGemMine } from './games/mine.js';
+import { makeSkyDrop } from './games/skydrop.js';
+import { makeRingRush } from './games/rings.js';
+import { makeCloudClimb } from './games/climb.js';
+import { makeDashDerby } from './games/derby.js';
 
 function makeNoise(seed) {
   const h = (x, z) => {
@@ -296,10 +303,17 @@ export const FEATURED = [
   { id: 'sunny', name: 'Sunny Steps', kind: 'obby', blurb: 'The classic obstacle run. Meet every smart block.', color: '#facc15', rules: {}, make: sunnySteps },
   { id: 'lava', name: 'Lava Tower', kind: 'obby', blurb: 'Climb the spiral before the lava catches you.', color: '#ff5a1f', rules: { lava: 'normal', double: true }, make: lavaTower },
   { id: 'moon', name: 'Moonlight Garden', kind: 'obby', blurb: 'Floaty jumps between glowing islets at night.', color: '#8b5cf6', rules: { moon: true, night: true }, make: moonGarden },
+  { id: 'climb', name: 'Cloud Climb', kind: 'obby', mg: true, blurb: 'A tower of clouds with a new spiral obby every time you play. Reach the summit!', color: '#38bdf8', tags: ['new every time'], make: makeCloudClimb },
+  { id: 'skydrop', name: 'Sky Drop', kind: 'obby', mg: true, blurb: 'Fall down four glass shafts, dodge the plates and splash into the water.', color: '#0ea5e9', tags: ['dropper'], make: makeSkyDrop },
   { id: 'colorcrash', name: 'Color Crash', kind: 'party', mg: true, blurb: 'Run to the colour that is called before the floor drops. Last one standing wins.', color: '#f43f5e', tags: ['vs bots'], make: makeColorCrash },
   { id: 'crumble', name: 'Crumble Arena', kind: 'party', mg: true, blurb: 'Three floors that fall away under your feet. Keep moving and stay out of the lava.', color: '#22d3ee', tags: ['vs bots'], make: makeCrumbleArena },
   { id: 'bop', name: 'Bop Brawl', kind: 'party', mg: true, blurb: 'Bop everyone off a shrinking sky arena. Grab the power orb for mega bops.', color: '#fb7185', tags: ['vs bots'], make: makeBopBrawl },
+  { id: 'rings', name: 'Ring Rush', kind: 'racing', mg: true, blurb: 'Glide through glowing rings across the sky. Ride the updrafts and chase a gold medal.', color: '#22d3ee', tags: ['glider'], rules: { glider: true }, make: makeRingRush },
+  { id: 'derby', name: 'Dash Derby', kind: 'racing', mg: true, blurb: 'Race five bots along a sky track full of hurdles, gaps and boost strips.', color: '#84cc16', tags: ['vs bots'], make: makeDashDerby },
+  { id: 'disaster', name: 'Disaster Isle', kind: 'survival', mg: true, blurb: 'Meteors, a tornado, lightning, an earthquake and acid rain. Survive all five with three hearts.', color: '#f97316', tags: ['vs bots'], make: makeDisasterIsle },
+  { id: 'ghost', name: 'Ghost Garden', kind: 'survival', mg: true, blurb: 'A new hedge maze every night. Grab 8 lanterns and escape before the ghosts catch you.', color: '#6366f1', tags: ['spooky'], make: makeGhostGarden },
   { id: 'canyon', name: 'Coin Canyon', kind: 'adventure', blurb: 'Grab every coin against the clock. Glide from the mesas.', color: '#eab308', rules: { coins: true, timer: 240, glider: true }, make: coinCanyon },
+  { id: 'mine', name: 'Gem Mine', kind: 'adventure', mg: true, blurb: 'Dig for ores and gems, sell them, upgrade your pickaxe and reach the Crystal Core.', color: '#a855f7', tags: ['simulator'], make: makeGemMine },
 ];
 
 export function featuredById(id) {
