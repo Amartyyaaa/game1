@@ -503,9 +503,12 @@ async function probeServer(base) {
 }
 
 export async function detectPlatform() {
-  if (typeof window.claude?.use === 'function') return new ArtifactPlatform();
+  const inArtifact = () => typeof window.claude?.use === 'function';
+  if (inArtifact()) return new ArtifactPlatform();
   const params = new URLSearchParams(location.search);
   const base = params.get('server') || import.meta.env.VITE_SERVER_URL || (location.protocol.startsWith('http') ? location.origin : '');
   if (base && (await probeServer(base))) return new ServerPlatform(base);
+  // the artifact runtime can attach a moment after the page starts
+  if (inArtifact()) return new ArtifactPlatform();
   return new LocalPlatform();
 }

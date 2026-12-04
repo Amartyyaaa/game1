@@ -22,7 +22,11 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 button { font-family: inherit; }
 #app { position: fixed; inset: 0; }
 #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
-#ui { position: fixed; inset: 0; pointer-events: none; z-index: 2; font-weight: 500; }
+/* the UI stays inside the safe area (notches, the app's top bar); the 3D view fills the screen */
+#ui {
+  position: fixed; pointer-events: none; z-index: 2; font-weight: 500;
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
 #ui button, #ui input, #ui textarea, #ui a { pointer-events: auto; }
 
 /* ------------------------------------------------------------- buttons */
@@ -400,7 +404,7 @@ textarea.code:focus { border-color: var(--blue); }
 .toast.out { opacity: 0; transform: translateY(-8px); }
 [data-mode='play'] .toasts, [data-mode='test'] .toasts { top: 96px; }
 
-.fader { position: absolute; inset: 0; background: #0d1530; opacity: 0; transition: opacity 0.22s; pointer-events: none; z-index: 20; }
+.fader { position: fixed; inset: 0; background: #0d1530; opacity: 0; transition: opacity 0.22s; pointer-events: none; z-index: 20; }
 .fader.on { opacity: 1; pointer-events: auto; }
 
 /* ---------------------------------------------------------------- touch */
@@ -408,18 +412,18 @@ textarea.code:focus { border-color: var(--blue); }
 .is-touch .touch { display: block; }
 .touch[data-mode='title'], .touch[data-mode='boot'] { display: none !important; }
 .stick {
-  position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: 26px; width: 150px; height: 150px; border-radius: 50%;
+  position: absolute; left: 22px; bottom: 26px; width: 150px; height: 150px; border-radius: 50%;
   background: rgba(255, 255, 255, 0.16); border: 3px solid rgba(255, 255, 255, 0.45); pointer-events: auto; touch-action: none;
 }
 .knob { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25); }
 .tbtn {
-  position: absolute; right: max(22px, env(safe-area-inset-right)); bottom: 34px; width: 86px; height: 86px; border-radius: 50%; border: 0;
+  position: absolute; right: 22px; bottom: 34px; width: 86px; height: 86px; border-radius: 50%; border: 0;
   background: rgba(255, 255, 255, 0.85); color: var(--ink); display: grid; place-items: center; pointer-events: auto; touch-action: none;
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2);
 }
 .tbtn .ico { width: 40px; height: 40px; }
 .tbtn.held { transform: translateY(3px); box-shadow: none; background: #fff; }
-.tbtn.down { bottom: 136px; right: max(34px, env(safe-area-inset-right)); width: 64px; height: 64px; display: none; }
+.tbtn.down { bottom: 136px; right: 34px; width: 64px; height: 64px; display: none; }
 .tbtn.down .ico { width: 30px; height: 30px; }
 .touch[data-mode='build'] .tbtn.down { display: grid; }
 .is-touch .emotes { bottom: auto; top: 66px; right: 14px; flex-direction: column; }
