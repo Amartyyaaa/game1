@@ -1,6 +1,5 @@
-import '@fontsource/fredoka/latin-500.css';
-import '@fontsource/fredoka/latin-600.css';
-import '@fontsource/fredoka/latin-700.css';
+// bundled Fredoka for the standalone build; the artifact build links it from Google Fonts
+import 'virtual:fonts';
 import './style.css';
 import { Game } from './game/game.js';
 

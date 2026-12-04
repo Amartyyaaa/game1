@@ -76,7 +76,7 @@ A dev build can use a running server if you add `?server=http://localhost:8787` 
 The game picks a backend when it starts (see `src/net/platform.js`):
 
 - **Served by `server/index.js`:** multiplayer and the shared gallery.
-- **As a Claude artifact:** the `room` capability handles live multiplayer, `db` handles cloud saves and the gallery, and `user` gives each player an id.
+- **As a Claude artifact:** the `room` capability handles live multiplayer, `db` handles cloud saves and the gallery, and `user` gives each player an id. `npm run build:artifact` builds this version into `dist-artifact/`. It ships only the game's own code and loads three.js and the Fredoka font from CDNs the artifact page is allowed to use.
 - **Anywhere else** (any static host, or opening `dist/` from disk): solo play, with saves kept in the browser. You can still swap islands with share codes.
 
 ## Project layout
